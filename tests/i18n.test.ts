@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { dict, toLocale } from '@/lib/i18n';
 import { AppError, errorText, msg } from '@/lib/messages';
 import { DuplicateApplicationError } from '@/lib/applications';
@@ -47,8 +47,14 @@ describe('messages', () => {
   it('DuplicateApplicationError 也可翻譯', () => {
     expect(errorText('en', new DuplicateApplicationError('A000001'))).toBe('This student ID has already applied for this X-Class course.');
   });
-  it('非 AppError 的錯誤原樣顯示', () => {
-    expect(errorText('en', new Error('boom'))).toBe('boom');
+  it('非 AppError 的錯誤（如資料庫失敗）不顯示原始訊息，改顯示通用訊息', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const dbError = new Error('Failed query: insert into "applications" ... params: A000001,115000111,胡慧文');
+    expect(errorText('zh', dbError)).toBe('系統暫時無法處理，請稍後再試一次；若持續發生，請聯絡課務組。');
+    expect(errorText('en', dbError)).toBe('Something went wrong. Please try again later. If this keeps happening, contact the Curriculum Division.');
+    expect(errorText('en', dbError)).not.toContain('insert');
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
   it('msg 直接取用', () => {
     expect(msg('en', 'wrongPassword')).toBe('Incorrect password.');

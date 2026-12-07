@@ -32,6 +32,7 @@ const zh = {
   wrongPassword: () => '密碼錯誤',
   termsRequired: () => '同意事項至少一條',
   settingTooLong: (p: Params) => `每個欄位最多 ${p.n} 字`,
+  unexpected: () => '系統暫時無法處理，請稍後再試一次；若持續發生，請聯絡課務組。',
 };
 
 export type MessageKey = keyof typeof zh;
@@ -59,6 +60,7 @@ const en: Record<MessageKey, (p: Params) => string> = {
   wrongPassword: () => 'Incorrect password.',
   termsRequired: () => 'Enter at least one term.',
   settingTooLong: (p) => `Each field must be at most ${p.n} characters.`,
+  unexpected: () => 'Something went wrong. Please try again later. If this keeps happening, contact the Curriculum Division.',
 };
 
 const MESSAGES: Record<Locale, Record<MessageKey, (p: Params) => string>> = { zh, en };
@@ -74,8 +76,12 @@ export class AppError extends Error {
   }
 }
 
-/** 把任意例外轉成給使用者看的文字：AppError 依語系翻譯，其他錯誤原樣顯示。 */
+/**
+ * 把任意例外轉成給使用者看的文字：AppError 依語系翻譯；其他錯誤（資料庫、網路等）
+ * 只在伺服器記錄原始內容，畫面顯示通用訊息，不外洩 SQL 或學生資料。
+ */
 export function errorText(locale: Locale, e: unknown): string {
   if (e instanceof AppError) return msg(locale, e.key, e.params);
-  return (e as Error).message;
+  console.error('[unexpected error]', e);
+  return msg(locale, 'unexpected');
 }
