@@ -25,6 +25,13 @@ describe('dict', () => {
   });
 });
 
+describe('申請表副標題', () => {
+  it('不寫學期（科號已含學期，免得每學期都要改）', () => {
+    expect(dict('zh').print.subtitle).toBe('NTHU X-Class Application Form');
+    expect(dict('en').print.subtitle).toBe('NTHU X-Class Application Form');
+  });
+});
+
 describe('messages', () => {
   it('AppError 的 message 為中文，errorText 依語系翻譯', () => {
     const e = new AppError('studentIdFormat');
