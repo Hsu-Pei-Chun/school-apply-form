@@ -14,43 +14,84 @@ import { AppError, MessageKey } from './messages';
 export const MAX_REGULAR_IMPORT_LINES = 20000;
 
 export type RegularPlanRow = ParsedRow & ({ status: 'ok' } | { status: 'error'; reason: MessageKey });
-export type RegularImportPlan = { total: number; okCount: number; errorCount: number; errors: RegularPlanRow[]; sample: RegularPlanRow[] };
+export type RegularImportPlan = {
+  /** 資料行數（不含標題列） */
+  total: number;
+  /** 合併同科號後的課程數 */
+  okCount: number;
+  /** 因多位授課教師而被合併的行數 */
+  mergedCount: number;
+  errorCount: number;
+  errors: RegularPlanRow[];
+  sample: RegularPlanRow[];
+};
+
+// 校務系統匯出的教師姓名罕用字是 HTML 數字實體（例：許&#28702;文）
+const decodeEntities = (s: string) =>
+  s.replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
 
 export function parseRegularImport(text: string): ParsedRow[] {
   // 名單只用到科號、課名、英文課名、上課時間、教師；時間或教師空白的課（例如論文、專題）也收
-  return parseCourseImport(text, { maxLines: MAX_REGULAR_IMPORT_LINES, required: ['code', 'name'] });
+  return parseCourseImport(text, { maxLines: MAX_REGULAR_IMPORT_LINES, required: ['code', 'name'] }).map(r => ({
+    ...r,
+    name: decodeEntities(r.name), nameEn: decodeEntities(r.nameEn), teacher: decodeEntities(r.teacher),
+    // 校務系統以 0 表示沒有固定上課時間
+    time: r.time === '0' ? '' : r.time,
+  }));
 }
 
-export function planRegularImport(rows: ParsedRow[]): RegularImportPlan {
-  const seen = new Set<string>();
+/**
+ * 檢查並合併：校務系統匯出時，多位老師合授的課每位老師各一行（科號相同），這裡合併成一門、教師以「、」串接。
+ * 同科號但課名或上課時間不同，視為資料錯誤。
+ */
+function checkRegular(rows: ParsedRow[]): { courses: ParsedRow[]; checked: RegularPlanRow[]; mergedCount: number } {
+  const byCode = new Map<string, ParsedRow>();
+  let mergedCount = 0;
   const checked: RegularPlanRow[] = rows.map(r => {
     if (!COURSE_CODE_RE.test(r.code)) return { ...r, status: 'error', reason: 'courseCodeFormat' };
     if (!r.name) return { ...r, status: 'error', reason: 'regularNameRequired' };
-    if (r.name.length > 200 || r.nameEn.length > 200 || r.teacher.length > 200 || r.time.length > 100) {
-      return { ...r, status: 'error', reason: 'regularFieldTooLong' };
+    const prev = byCode.get(r.code);
+    if (prev) {
+      if (prev.name !== r.name || prev.time !== r.time) return { ...r, status: 'error', reason: 'regularConflict' };
+      const teachers = prev.teacher ? prev.teacher.split('、') : [];
+      if (r.teacher && !teachers.includes(r.teacher)) prev.teacher = [...teachers, r.teacher].join('、');
+      if (!prev.nameEn) prev.nameEn = r.nameEn;
+      mergedCount++;
+      return { ...r, status: 'ok' };
     }
-    if (seen.has(r.code)) return { ...r, status: 'error', reason: 'duplicateInBatch' };
-    seen.add(r.code);
+    byCode.set(r.code, { ...r });
     return { ...r, status: 'ok' };
   });
+  const courses = [...byCode.values()];
+  for (const c of courses) {
+    if (c.name.length > 200 || c.nameEn.length > 200 || c.teacher.length > 500 || c.time.length > 100) {
+      checked.push({ ...c, status: 'error', reason: 'regularFieldTooLong' });
+    }
+  }
+  return { courses, checked, mergedCount };
+}
+
+export function planRegularImport(rows: ParsedRow[]): RegularImportPlan {
+  const { courses, checked, mergedCount } = checkRegular(rows);
   const errors = checked.filter(r => r.status === 'error');
   return {
-    total: checked.length,
-    okCount: checked.length - errors.length,
+    total: rows.length,
+    okCount: courses.length,
+    mergedCount,
     errorCount: errors.length,
     // 名單可能有幾千行，畫面只需要看錯誤與前幾筆樣本
     errors: errors.slice(0, 200),
-    sample: checked.filter(r => r.status === 'ok').slice(0, 20),
+    sample: courses.slice(0, 20).map(c => ({ ...c, status: 'ok' as const })),
   };
 }
 
 /** 清空舊名單後寫入新名單（同一個交易，失敗時舊名單不受影響）。有任何錯誤行就整批不匯入。 */
 export async function replaceRegularCourses(db: Db, rows: ParsedRow[]): Promise<number> {
-  const plan = planRegularImport(rows);
-  if (plan.errorCount > 0) throw new AppError('importHasErrors');
-  if (plan.okCount === 0) throw new AppError('importEmpty');
+  const { courses, checked } = checkRegular(rows);
+  if (checked.some(r => r.status === 'error')) throw new AppError('importHasErrors');
+  if (courses.length === 0) throw new AppError('importEmpty');
   const importedAt = new Date().toISOString();
-  const values = rows.map(r => ({ code: r.code, name: r.name, nameEn: r.nameEn, teacher: r.teacher, time: r.time, importedAt }));
+  const values = courses.map(r => ({ code: r.code, name: r.name, nameEn: r.nameEn, teacher: r.teacher, time: r.time, importedAt }));
   await db.transaction(async (tx) => {
     await tx.delete(regularCourses).run();
     // 分批寫入：遠端資料庫（Turso）單一查詢的參數數量有上限

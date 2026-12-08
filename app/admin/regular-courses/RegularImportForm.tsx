@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
+import { sheetToTsv } from '@/lib/sheet-text';
 import Button from '@/components/Button';
 import { UploadIcon } from '@/components/icons';
 import { dict, Locale } from '@/lib/i18n';
@@ -8,33 +9,56 @@ import { msg } from '@/lib/messages';
 import type { RegularImportPlan, RegularPlanRow } from '@/lib/regular-courses';
 import { previewRegularImport, confirmRegularImport } from './actions';
 
-// 匯入一般課程名單：貼上或上傳 → 預覽（只列錯誤與前幾筆樣本）→ 確認後整批取代舊名單
+type Sheet = { name: string; text: string };
+
+// 匯入一般課程名單：上傳 .xlsx（或 CSV）→ 自動預覽（只列錯誤與前幾筆樣本）→ 確認後整批取代舊名單。
+// .xlsx 在瀏覽器端讀成 Tab 分隔文字再送到伺服器，沿用同一套解析；有多個工作表時可切換。
 export default function RegularImportForm({ locale, currentCount }: { locale: Locale; currentCount: number }) {
   const d = dict(locale);
   const t = d.regular;
   const c = d.courses;
-  const [text, setText] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [sheets, setSheets] = useState<Sheet[]>([]);
+  const [sheetIdx, setSheetIdx] = useState(0);
   const [plan, setPlan] = useState<RegularImportPlan | null>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
+  const text = sheets[sheetIdx]?.text ?? '';
+
+  function preview(tsv: string) {
+    setPlan(null);
+    setMessage(null);
+    startTransition(async () => {
+      const r = await previewRegularImport(tsv);
+      if ('error' in r) { setMessage({ kind: 'error', text: r.error }); return; }
+      setPlan(r);
+    });
+  }
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
+    e.target.value = '';
     if (!f) return;
-    setText(await f.text());
+    setFileName(f.name);
     setPlan(null);
     setMessage(null);
-    e.target.value = '';
-  }
-
-  function onPreview() {
-    setMessage(null);
-    startTransition(async () => {
-      const r = await previewRegularImport(text);
-      if ('error' in r) { setMessage({ kind: 'error', text: r.error }); setPlan(null); return; }
-      setPlan(r);
-    });
+    let list: Sheet[];
+    try {
+      if (/\.xlsx$/i.test(f.name)) {
+        const { default: readXlsxFile } = await import('read-excel-file/browser');
+        list = (await readXlsxFile(f)).map(s => ({ name: s.sheet, text: sheetToTsv(s.data) }));
+      } else {
+        list = [{ name: f.name, text: await f.text() }];
+      }
+    } catch {
+      setSheets([]);
+      setMessage({ kind: 'error', text: t.readFailed });
+      return;
+    }
+    setSheets(list);
+    setSheetIdx(0);
+    if (list[0]) preview(list[0].text);
   }
 
   function onConfirm() {
@@ -42,7 +66,7 @@ export default function RegularImportForm({ locale, currentCount }: { locale: Lo
       const r = await confirmRegularImport(text);
       if ('error' in r) { setMessage({ kind: 'error', text: r.error }); return; }
       setMessage({ kind: 'ok', text: t.imported(r.imported) });
-      setText(''); setPlan(null);
+      setSheets([]); setFileName(''); setPlan(null);
     });
   }
 
@@ -79,19 +103,23 @@ export default function RegularImportForm({ locale, currentCount }: { locale: Lo
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="regular-import-text" className="text-sm font-medium">{c.import.pasteLabel}</label>
-        <textarea id="regular-import-text" className="input min-h-40 font-mono text-sm" value={text}
-          onChange={e => { setText(e.target.value); setPlan(null); setMessage(null); }}
-          placeholder={t.placeholder} />
-        <p className="text-sm text-muted-fg">{t.help}</p>
-      </div>
+      <p className="text-sm text-muted-fg">{t.help}</p>
       <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="regular-import-file" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-card)] border border-border bg-surface px-4 text-sm hover:bg-background">
-          <UploadIcon className="size-4" /> {c.import.upload}
+        <label htmlFor="regular-import-file" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-card)] bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40">
+          <UploadIcon className="size-4" /> {t.upload}
+          <input id="regular-import-file" ref={fileRef} type="file" className="sr-only" onChange={onFile}
+            accept=".xlsx,.csv,.txt,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" />
         </label>
-        <input id="regular-import-file" ref={fileRef} type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" className="sr-only" onChange={onFile} />
-        <Button type="button" variant="secondary" onClick={onPreview} loading={pending} disabled={!text.trim()}>{c.import.preview}</Button>
+        {fileName && <span className="text-sm">{fileName}</span>}
+        {sheets.length > 1 && (
+          <label className="flex items-center gap-2 text-sm">
+            {t.sheet}
+            <select className="input !w-auto" value={sheetIdx} onChange={e => { const i = Number(e.target.value); setSheetIdx(i); preview(sheets[i].text); }}>
+              {sheets.map((s, i) => <option key={i} value={i}>{s.name}</option>)}
+            </select>
+          </label>
+        )}
+        {pending && <span role="status" className="text-sm text-muted-fg">{t.working}</span>}
         {plan && (
           <Button type="button" variant="primary" onClick={onConfirm} loading={pending} disabled={plan.errorCount > 0 || plan.okCount === 0}>
             {t.confirm(plan.okCount, currentCount)}
@@ -107,7 +135,7 @@ export default function RegularImportForm({ locale, currentCount }: { locale: Lo
       )}
 
       {plan && plan.total === 0 && <p className="text-sm text-muted-fg">{c.import.empty}</p>}
-      {plan && plan.total > 0 && <p className="text-sm">{t.previewSummary(plan.total, plan.okCount, plan.errorCount)}</p>}
+      {plan && plan.total > 0 && <p className="text-sm">{t.previewSummary(plan.total, plan.okCount, plan.mergedCount, plan.errorCount)}</p>}
       {plan && plan.errorCount > 0 && (
         <>
           <p role="alert" className="text-sm text-danger">{t.errors(plan.errorCount, plan.errors.length)}</p>

@@ -5,13 +5,9 @@ import { DEGREES, Degree } from './degrees';
 import { AppError } from './messages';
 import { findRegularCourses } from './regular-courses';
 
-/**
- * source = 'list'：從課務組匯入的一般課程名單選取，只採用科號，課名等資料以名單為準，並印出條碼。
- * source = 'manual'（預設）：名單裡沒有的課（例如他校課程）由學生自行填寫四個欄位，不印條碼。
- */
-export type CourseASource = 'list' | 'manual';
-export type CourseAInput = { code: string; name: string; time: string; teacher: string; source?: CourseASource };
-export type CourseASheetRow = { code: string; name: string; nameEn: string; time: string; teacher: string; source: CourseASource; barcode: string | null };
+/** 一般課程 A 一律從課務組匯入的名單選取：只採用科號，課名等資料以名單為準，每門印一個條碼。 */
+export type CourseAInput = { code: string };
+export type CourseASheetRow = { code: string; name: string; nameEn: string; time: string; teacher: string; barcode: string };
 
 export type ApplicantInput = { studentId: string; studentName: string; department: string; degree: string };
 
@@ -66,24 +62,16 @@ function normalizeApplicant(input: ApplicantInput): ApplicantInput & { degree: D
 }
 
 async function normalizeCoursesA(db: Executor, studentId: string, input: CourseAInput[]): Promise<CourseASheetRow[]> {
-  if (input.length === 0) throw new AppError('courseARequired');
-  if (input.length > MAX_COURSES_A) throw new AppError('courseATooMany');
-  // 名單選取的科號不 trim 內部空格（15 碼含補位空格），只去掉前後空白
-  const listCodes = input.filter(c => c.source === 'list').map(c => c.code.trim());
-  if (new Set(listCodes).size !== listCodes.length) throw new AppError('courseADuplicate');
-  const found = await findRegularCourses(db, listCodes);
-  return input.map(c => {
-    if (c.source === 'list') {
-      const r = found.get(c.code.trim());
-      if (!r) throw new AppError('courseANotInList');
-      return { code: r.code, name: r.name, nameEn: r.nameEn, time: r.time, teacher: r.teacher, source: 'list', barcode: makeCourseABarcode(studentId, r.code) };
-    }
-    const row = { code: c.code.trim(), name: c.name.trim(), time: c.time.trim(), teacher: c.teacher.trim() };
-    if (!row.code || !row.name || !row.time || !row.teacher) throw new AppError('courseARequired');
-    if (row.code.length > 100 || row.name.length > 100 || row.time.length > 100 || row.teacher.length > 100) {
-      throw new AppError('courseATooLong');
-    }
-    return { ...row, nameEn: '', source: 'manual', barcode: null };
+  // 名單上的科號含補位空格（15 碼），只去掉前後空白
+  const codes = input.map(c => c.code.trim()).filter(Boolean);
+  if (codes.length === 0) throw new AppError('courseARequired');
+  if (codes.length > MAX_COURSES_A) throw new AppError('courseATooMany');
+  if (new Set(codes).size !== codes.length) throw new AppError('courseADuplicate');
+  const found = await findRegularCourses(db, codes);
+  return codes.map(code => {
+    const r = found.get(code);
+    if (!r) throw new AppError('courseANotInList');
+    return { code: r.code, name: r.name, nameEn: r.nameEn, time: r.time, teacher: r.teacher, barcode: makeCourseABarcode(studentId, r.code) };
   });
 }
 

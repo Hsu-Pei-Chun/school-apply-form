@@ -2,7 +2,7 @@ import type { ApplicationSheet as Sheet } from '@/lib/applications';
 import { formatDate } from '@/lib/format';
 import { dict, Locale } from '@/lib/i18n';
 
-type Props = { sheet: Sheet; barcodeSvg: string; courseABarcodeSvgs: (string | null)[]; terms: string[]; submitNote: string; locale: Locale };
+type Props = { sheet: Sheet; barcodeSvg: string; courseABarcodeSvgs: string[]; terms: string[]; submitNote: string; locale: Locale };
 
 // 列印／PDF 用的申請表本體。資料只來自這次送出的結果，不從資料庫讀取。
 export default function ApplicationSheet({ sheet: a, barcodeSvg, courseABarcodeSvgs, terms, submitNote, locale }: Props) {
@@ -24,14 +24,10 @@ export default function ApplicationSheet({ sheet: a, barcodeSvg, courseABarcodeS
           {a.coursesA.map((c, i) => (
             <div key={i} className="bc-item">
               <span className="bc-no">A{i + 1}</span>
-              {c.barcode ? (
-                <div className="bc" role="img" aria-label={`${t.barcode} A${i + 1} ${c.barcode}`}>
-                  <div dangerouslySetInnerHTML={{ __html: courseABarcodeSvgs[i] ?? '' }} />
-                  <div className="human code">{c.barcode}</div>
-                </div>
-              ) : (
-                <span className="bc-none">{t.noBarcode}</span>
-              )}
+              <div className="bc" role="img" aria-label={`${t.barcode} A${i + 1} ${c.barcode}`}>
+                <div dangerouslySetInnerHTML={{ __html: courseABarcodeSvgs[i] ?? '' }} />
+                <div className="human code">{c.barcode}</div>
+              </div>
             </div>
           ))}
         </div>

@@ -12,8 +12,8 @@ export const MAX_IMPORT_LINES = 2000;
 
 export type Field = 'code' | 'name' | 'nameEn' | 'time' | 'teacher' | 'note';
 const HEADER_ALIASES: Record<Field, string[]> = {
-  code: ['科號', '課號'], name: ['中文課名', '中文名稱', '課名', '課程名稱', '課程中文名稱', '科目中文名稱'],
-  nameEn: ['英文課名', '英文名稱', '課程英文名稱', '科目英文名稱'], time: ['上課時間', '時間'], teacher: ['教師', '授課教師', '任課教師'],
+  code: ['科號', '課號', 'C_KEY'], name: ['中文課名', '中文名稱', '課名', '課程名稱', '課程中文名稱', '科目中文名稱'],
+  nameEn: ['英文課名', '英文名稱', '課程英文名稱', '科目英文名稱', 'C_NAME_EN'], time: ['上課時間', '時間'], teacher: ['教師', '授課教師', '任課教師'],
   note: ['備註'],
 };
 const REQUIRED: Field[] = ['code', 'name', 'time', 'teacher'];

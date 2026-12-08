@@ -22,7 +22,7 @@ export default function ApplyForm({ courses, regularCourses = [], maxCoursesA, l
   const d = dict(locale);
   const t = d.apply;
   const [applicant, setApplicant] = useState<Applicant>({ studentId: '', studentName: '', department: '', degree: '' });
-  const [rows, setRows] = useState<CourseARow[]>([emptyCourseARow(1, regularCourses.length > 0)]);
+  const [rows, setRows] = useState<CourseARow[]>([emptyCourseARow(1)]);
   const [courseB, setCourseB] = useState('');
   const [error, setError] = useState<string | null>(null);
   // 產生好的申請表只放在這個分頁的記憶體裡，伺服器不留存
@@ -138,7 +138,7 @@ export default function ApplyForm({ courses, regularCourses = [], maxCoursesA, l
               {error}
             </p>
           )}
-          <Button type="submit" variant="primary" loading={pending} className="min-h-12 text-base">{t.submit}</Button>
+          <Button type="submit" variant="primary" loading={pending} disabled={regularCourses.length === 0} className="min-h-12 text-base">{t.submit}</Button>
           <p className="text-sm leading-relaxed text-muted-fg">{t.submitNote}</p>
         </aside>
       </form>

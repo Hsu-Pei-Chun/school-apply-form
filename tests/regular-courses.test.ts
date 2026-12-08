@@ -17,10 +17,32 @@ describe('parseRegularImport / planRegularImport', () => {
   it('標題列缺科號或課名時報錯', () => {
     expect(() => parseRegularImport('科號\t教師\n11520EE  201001\t王')).toThrow('標題列缺少欄位：中文課名');
   });
-  it('科號格式錯、課名空白、同批重複都列為錯誤', () => {
-    const plan = planRegularImport(parseRegularImport([HEAD, row('EE201001'), row('11520EE  201001', ''), row('11520CS  342301'), row('11520CS  342301')].join('\n')));
+  it('科號格式錯、課名空白、同科號但課名或時間不同都列為錯誤', () => {
+    const plan = planRegularImport(parseRegularImport([HEAD, row('EE201001'), row('11520EE  201001', ''), row('11520CS  342301', 'A'), row('11520CS  342301', 'B')].join('\n')));
     expect(plan).toMatchObject({ total: 4, okCount: 1, errorCount: 3 });
-    expect(plan.errors.map(e => e.status === 'error' && e.reason)).toEqual(['courseCodeFormat', 'regularNameRequired', 'duplicateInBatch']);
+    expect(plan.errors.map(e => e.status === 'error' && e.reason)).toEqual(['courseCodeFormat', 'regularNameRequired', 'regularConflict']);
+  });
+  it('校務系統匯出格式：C_KEY／課名／C_NAME_EN 標題，合授課程每位老師一行 → 合併成一門', () => {
+    const text = [
+      'C_KEY\t課名\tC_NAME_EN\t上課時間\t學分\t教師\tTEA_NAME_EN',
+      '11520BAI 500200\t統計與機器學習概論二\tIntro to Stats and ML (II)\tT2T3T4\t3\t蔡明剛\tTSAI',
+      '11520BAI 500200\t統計與機器學習概論二\tIntro to Stats and ML (II)\tT2T3T4\t3\t楊立威\tYANG',
+      '11520BAI 500200\t統計與機器學習概論二\tIntro to Stats and ML (II)\tT2T3T4\t3\t蔡明剛\tTSAI',
+      '11520ANTH678500\t藝術人類學\tArt\tR6R7R8\t3\t許&#28702;文\t',
+      '11520AES 510100\t碩士班專題研究\tMS Graduate Research\t0\t1\t指導教授\t',
+    ].join('\n');
+    const plan = planRegularImport(parseRegularImport(text));
+    expect(plan).toMatchObject({ total: 5, okCount: 3, mergedCount: 2, errorCount: 0 });
+    expect(plan.sample.map(c => [c.code, c.name, c.nameEn, c.time, c.teacher])).toEqual([
+      ['11520BAI 500200', '統計與機器學習概論二', 'Intro to Stats and ML (II)', 'T2T3T4', '蔡明剛、楊立威'],
+      ['11520ANTH678500', '藝術人類學', 'Art', 'R6R7R8', '許瀞文'],
+      ['11520AES 510100', '碩士班專題研究', 'MS Graduate Research', '', '指導教授'],
+    ]);
+  });
+  it('sheetToTsv：xlsx 讀出的儲存格（數字、null、含換行）轉成 Tab 分隔文字', async () => {
+    const { sheetToTsv } = await import('@/lib/sheet-text');
+    expect(sheetToTsv([['科號', '課名', '學分'], ['11520EE  201001', '電路\n學', 3], ['11520CS  342301', null, undefined]]))
+      .toBe('科號\t課名\t學分\n11520EE  201001\t電路 學\t3\n11520CS  342301\t\t');
   });
   it('可以一次匯入數千門（上限遠高於 X-Class 課程匯入的 2000 行）', () => {
     const lines = [HEAD];

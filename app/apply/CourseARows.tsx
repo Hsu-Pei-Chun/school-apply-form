@@ -7,19 +7,17 @@ import { dict, Locale } from '@/lib/i18n';
 export type RegularOption = { code: string; name: string; nameEn: string; teacher: string; time: string };
 
 /**
- * source = 'list'：從課務組匯入的一般課程名單搜尋選取（印條碼）；
- * source = 'manual'：名單裡找不到的課（例如他校課程）自行填寫四欄（不印條碼）。
- * 名單是空的（課務組尚未匯入）時一律自行填寫。
+ * 一般課程 A 一律從課務組匯入的名單搜尋選取（不開放自行輸入，避免打錯科號）；
+ * 名單找不到的課（例如外校課程）由課務組另以書面處理。
  */
-export type CourseARow = { key: number; source: 'list' | 'manual'; code: string; name: string; time: string; teacher: string };
+export type CourseARow = { key: number; code: string; name: string; time: string; teacher: string };
 export const COURSE_A_FIELDS: Array<'code' | 'name' | 'time' | 'teacher'> = ['code', 'name', 'time', 'teacher'];
 
-export const emptyCourseARow = (key: number, hasList: boolean): CourseARow =>
-  ({ key, source: hasList ? 'list' : 'manual', code: '', name: '', time: '', teacher: '' });
+export const emptyCourseARow = (key: number): CourseARow => ({ key, code: '', name: '', time: '', teacher: '' });
 
-/** 摘要欄用：每門還缺幾欄（名單選取的課只要選了就算完成）。 */
+/** 摘要欄用：還有幾門沒選。 */
 export function courseAMissing(rows: CourseARow[]): number {
-  return rows.reduce((n, r) => n + (r.source === 'list' ? (r.code ? 0 : 1) : COURSE_A_FIELDS.filter(f => !r[f].trim()).length), 0);
+  return rows.filter(r => !r.code).length;
 }
 
 const MAX_RESULTS = 50;
@@ -118,95 +116,60 @@ function CoursePicker({ index, options, taken, locale, onPick }: PickerProps) {
 
 type Props = { rows: CourseARow[]; max: number; onChange: (rows: CourseARow[]) => void; locale: Locale; options: RegularOption[] };
 
-// md 以上：每門課一列（上方一列欄位標題）；手機：每門一張小卡
-const GRID = 'md:grid-cols-[1.75rem_minmax(0,1.1fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,1fr)_2.75rem]';
-const LINK_BTN = 'min-h-11 cursor-pointer self-start text-sm text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded';
-
 export default function CourseARows({ rows, max, onChange, locale, options }: Props) {
   const t = dict(locale).apply;
-  const hasList = options.length > 0;
-  const taken = new Set(rows.filter(r => r.source === 'list' && r.code).map(r => r.code));
+  const taken = new Set(rows.filter(r => r.code).map(r => r.code));
+
+  if (options.length === 0) {
+    return <p role="alert" className="rounded-[var(--radius-card)] bg-warning-bg px-4 py-3 text-sm text-warning">{t.courseANoList}</p>;
+  }
 
   const patch = (i: number, p: Partial<CourseARow>) => onChange(rows.map((r, idx) => (idx === i ? { ...r, ...p } : r)));
   function add() {
     if (rows.length >= max) return;
-    onChange([...rows, emptyCourseARow(Date.now(), hasList)]);
+    onChange([...rows, emptyCourseARow(Date.now())]);
   }
   function remove(i: number) {
     if (rows.length <= 1) return;
     onChange(rows.filter((_, idx) => idx !== i));
   }
-  const clear = { code: '', name: '', time: '', teacher: '' };
 
   return (
     <div className="flex flex-col gap-3">
-      {hasList && <p className="text-sm text-muted-fg">{t.courseAListHint(options.length)}</p>}
-      <div aria-hidden className={`hidden gap-2 text-sm font-medium text-muted-fg md:grid ${GRID}`}>
-        <span>#</span>
-        {COURSE_A_FIELDS.map(f => <span key={f}>{t.courseAFields[f].label}</span>)}
-        <span />
-      </div>
+      <p className="text-sm text-muted-fg">{t.courseAListHint(options.length)}</p>
       {rows.map((r, i) => (
-        <div key={r.key} className="flex flex-col gap-1">
-          <div className={`relative grid grid-cols-2 gap-3 rounded-[var(--radius-card)] border border-border bg-background/60 p-3
-            md:items-center md:gap-2 md:border-0 md:bg-transparent md:p-0 ${GRID}`}>
-            <span className="col-span-2 flex min-h-11 items-center text-sm font-medium text-muted-fg md:col-span-1 md:min-h-0">
-              <span className="md:hidden">{t.courseANth(i + 1)}</span>
-              <span className="hidden md:inline">{i + 1}</span>
-            </span>
-            <input type="hidden" name={`courseA[${i}][source]`} value={r.source} />
-
-            {r.source === 'list' && !r.code && (
-              <div className="col-span-2 md:col-span-4">
-                <CoursePicker index={i} options={options} taken={taken} locale={locale}
-                  onPick={o => patch(i, { code: o.code, name: title(o, locale), time: o.time, teacher: o.teacher })} />
-              </div>
-            )}
-
-            {r.source === 'list' && r.code && (
+        <div key={r.key} className="relative flex items-start gap-2 rounded-[var(--radius-card)] border border-border bg-background/60 p-3 md:border-0 md:bg-transparent md:p-0">
+          <span className="flex min-h-11 w-16 shrink-0 items-center text-sm font-medium text-muted-fg md:w-7">
+            <span className="md:hidden">{t.courseANth(i + 1)}</span>
+            <span className="hidden md:inline">{i + 1}</span>
+          </span>
+          <div className="min-w-0 flex-1">
+            {r.code ? (
               <>
-                {/* 名單選取的課：只送科號，課名等以伺服器上的名單為準 */}
+                {/* 只送科號，課名等以伺服器上的名單為準 */}
                 <input type="hidden" name={`courseA[${i}][code]`} value={r.code} />
-                <div className="col-span-2 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius-card)] border-2 border-primary bg-primary/5 px-3 py-2 md:col-span-4">
+                <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius-card)] border-2 border-primary bg-primary/5 px-3 py-2">
                   <span className="whitespace-pre font-mono text-sm">{r.code}</span>
                   <span className="font-semibold">{r.name}</span>
                   <span className="font-mono text-sm text-foreground/80">{r.time}</span>
                   <span className="text-sm text-muted-fg">{r.teacher}</span>
-                  <button type="button" onClick={() => patch(i, clear)} className={`${LINK_BTN} ml-auto !min-h-0 !self-center`}>
+                  <button type="button" onClick={() => patch(i, { code: '', name: '', time: '', teacher: '' })}
+                    className="ml-auto cursor-pointer rounded text-sm text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                     {t.courseARepick}
                   </button>
                 </div>
               </>
+            ) : (
+              <CoursePicker index={i} options={options} taken={taken} locale={locale}
+                onPick={o => patch(i, { code: o.code, name: title(o, locale), time: o.time, teacher: o.teacher })} />
             )}
-
-            {r.source === 'manual' && COURSE_A_FIELDS.map(f => {
-              const id = `courseA-${i}-${f}`;
-              const { label, hint } = t.courseAFields[f];
-              return (
-                <div key={f} className="flex min-w-0 flex-col gap-1.5">
-                  <label htmlFor={id} className="text-sm font-medium md:sr-only">{label}</label>
-                  <input id={id} name={`courseA[${i}][${f}]`} className={`input min-w-0 ${f === 'code' || f === 'time' ? 'font-mono' : ''}`}
-                    required maxLength={100} autoComplete="off" value={r[f]} onChange={e => patch(i, { [f]: e.target.value })}
-                    placeholder={hasList && f === 'code' ? t.courseAManualCodeHint : hint} />
-                </div>
-              );
-            })}
-
-            <div className="absolute right-1 top-1 md:static">
-              {/* 灰色圖示鈕，hover 才轉紅；只剩一門時不顯示 */}
-              {rows.length > 1 && (
-                <button type="button" onClick={() => remove(i)} aria-label={t.removeNth(i + 1)} title={t.remove}
-                  className="inline-flex size-11 cursor-pointer items-center justify-center rounded-[var(--radius-card)] text-muted-fg
-                    transition-colors duration-150 hover:bg-danger-bg hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                  <TrashIcon className="size-5" />
-                </button>
-              )}
-            </div>
           </div>
-          {hasList && (
-            <button type="button" className={`${LINK_BTN} md:ml-9`}
-              onClick={() => patch(i, { source: r.source === 'list' ? 'manual' : 'list', ...clear })}>
-              {r.source === 'list' ? t.courseAToManual : t.courseAToList}
+          {/* 灰色圖示鈕，hover 才轉紅；只剩一門時不顯示 */}
+          {rows.length > 1 && (
+            <button type="button" onClick={() => remove(i)} aria-label={t.removeNth(i + 1)} title={t.remove}
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-card)] text-muted-fg
+                transition-colors duration-150 hover:bg-danger-bg hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+              <TrashIcon className="size-5" />
             </button>
           )}
         </div>
