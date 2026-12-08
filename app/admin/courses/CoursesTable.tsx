@@ -60,10 +60,7 @@ export default function CoursesTable({ locale, rows }: { locale: Locale; rows: C
         return;
       }
       setSelected(new Set());
-      setNotice({
-        tone: r.inUse.length ? 'error' : 'ok',
-        lines: [t.deleted(r.deleted), ...(r.inUse.length ? [t.inUse(r.inUse)] : [])],
-      });
+      setNotice({ tone: 'ok', lines: [t.deleted(r.deleted)] });
     });
   }
 

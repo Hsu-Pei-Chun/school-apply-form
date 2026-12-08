@@ -56,13 +56,13 @@ export async function confirmImport(text: string): Promise<{ imported: number } 
   }
 }
 
-export async function deleteSelectedCourses(codes: string[]): Promise<{ deleted: number; inUse: string[] } | { error: string }> {
+export async function deleteSelectedCourses(codes: string[]): Promise<{ deleted: number } | { error: string }> {
   await requireAdmin();
   try {
     const r = await deleteCourses(await getDb(), (Array.isArray(codes) ? codes : []).map(String));
     revalidatePath('/admin/courses');
     revalidatePath('/apply');
-    return { deleted: r.deleted.length, inUse: r.inUse };
+    return { deleted: r.deleted.length };
   } catch (e) {
     return { error: errorText(await getLocale(), e) };
   }

@@ -2,15 +2,20 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import PrintToolbar from '@/app/apply/[id]/PrintToolbar';
+import PrintToolbar from '@/app/apply/_sheet/PrintToolbar';
 import { fitToA4, pdfFilename } from '@/lib/pdf-export';
 
 describe('PrintToolbar', () => {
-  it('列印時應隱藏（帶 no-print class）且含列印與回申請頁動作', () => {
+  it('列印時應隱藏（帶 no-print class）且含列印與返回修改動作', () => {
     const html = renderToStaticMarkup(<PrintToolbar />);
     expect(html).toContain('no-print');
     expect(html).toContain('列印申請表');
-    expect(html).toContain('href="/apply"');
+    expect(html).toContain('返回修改');
+  });
+
+  it('提醒申請表不會被保存，離開後無法再開啟', () => {
+    expect(renderToStaticMarkup(<PrintToolbar />)).toContain('系統不會保存這張申請表');
+    expect(renderToStaticMarkup(<PrintToolbar locale="en" />)).toContain('This form is not saved anywhere');
   });
 
   it('提示接下來的三個步驟：列印、簽章、送交課務組', () => {
@@ -21,18 +26,18 @@ describe('PrintToolbar', () => {
     expect(html).toContain('112000001-X-B');
   });
 
-  it('回申請頁連結最小可點擊高度需達 44px（min-h-11）', () => {
+  it('返回修改按鈕最小可點擊高度需達 44px（min-h-11）', () => {
     const html = renderToStaticMarkup(<PrintToolbar />);
-    const linkMatch = html.match(/<a[^>]*href="\/apply"[^>]*>/);
-    expect(linkMatch).not.toBeNull();
-    expect(linkMatch![0]).toContain('min-h-11');
+    const backMatch = html.match(/<button type="button"[^>]*>(?:(?!<\/button>)[\s\S])*返回修改/);
+    expect(backMatch).not.toBeNull();
+    expect(backMatch![0]).toContain('min-h-11');
   });
 });
 
 describe('print.css @media print 區塊', () => {
   it('不可用裸 header 選擇器隱藏列印頁自己的抬頭（會連 .sheet-head 一起藏起來）', () => {
     const css = readFileSync(
-      path.join(__dirname, '../app/apply/[id]/print.css'),
+      path.join(__dirname, '../app/apply/_sheet/print.css'),
       'utf-8'
     );
     const printBlockMatch = css.match(/@media print\s*{([\s\S]*)}\s*$/);
@@ -65,21 +70,21 @@ describe('下載 PDF', () => {
   });
 
   it('表格固定欄寬並允許任意處斷行：長串無空格的課程欄位不可把表格撐出紙張', () => {
-    const css = readFileSync(path.join(__dirname, '../app/apply/[id]/print.css'), 'utf-8');
+    const css = readFileSync(path.join(__dirname, '../app/apply/_sheet/print.css'), 'utf-8');
     expect(css).toMatch(/\.sheet table\s*{[^}]*table-layout:\s*fixed/);
     expect(css).toMatch(/\.sheet th, \.sheet td\s*{[^}]*overflow-wrap:\s*anywhere/);
     expect(css).toMatch(/\.sheet \.code, \.barcode \.human\s*{[^}]*white-space:\s*pre-wrap/);
   });
 
   it('緊湊版面 .dense 規則在 @media 外且排在 .pdf-mode 之後（同權重才蓋得過）', () => {
-    const css = readFileSync(path.join(__dirname, '../app/apply/[id]/print.css'), 'utf-8');
+    const css = readFileSync(path.join(__dirname, '../app/apply/_sheet/print.css'), 'utf-8');
     const outside = css.replace(/@media[^{]*{(?:[^{}]*{[^{}]*})*[^{}]*}/g, '');
     expect(outside).toMatch(/\.sheet\.dense\s*{[^}]*font-size/);
     expect(css.lastIndexOf('.sheet.dense')).toBeGreaterThan(css.lastIndexOf('.sheet.pdf-mode'));
   });
 
   it('pdf-mode 規則不可放在 @media 區塊內（手機寬度下也必須套用 A4 版面）', () => {
-    const css = readFileSync(path.join(__dirname, '../app/apply/[id]/print.css'), 'utf-8');
+    const css = readFileSync(path.join(__dirname, '../app/apply/_sheet/print.css'), 'utf-8');
     const outside = css.replace(/@media[^{]*{(?:[^{}]*{[^{}]*})*[^{}]*}/g, '');
     expect(outside).toMatch(/\.sheet\.pdf-mode\s*{[^}]*width:\s*210mm/);
     expect(outside).toMatch(/\.sheet\.pdf-mode \.sheet-head\s*{[^}]*flex-direction:\s*row/);

@@ -1,8 +1,9 @@
 'use server';
 
-import { redirect } from 'next/navigation';
 import { getDb } from '@/lib/db/client';
-import { createApplication, DuplicateApplicationError, MAX_COURSES_A, CourseAInput } from '@/lib/applications';
+import { prepareApplication, MAX_COURSES_A, CourseAInput, ApplicationSheet } from '@/lib/applications';
+import { renderCode128Svg } from '@/lib/barcode';
+import { getFormText } from '@/lib/form-settings';
 import { getLocale } from '@/lib/locale';
 import { errorText } from '@/lib/messages';
 
@@ -19,21 +20,29 @@ function parseCoursesA(formData: FormData): CourseAInput[] {
   return rows;
 }
 
-export async function submitApplication(formData: FormData): Promise<{ error: string; existingId?: string } | void> {
+export type SubmitResult =
+  | { ok: true; sheet: ApplicationSheet; barcodeSvg: string; terms: string[]; submitNote: string }
+  | { ok: false; error: string };
+
+/**
+ * 驗證並產生申請表內容，直接回傳給這個瀏覽器顯示；不寫入資料庫、不記錄任何個資。
+ */
+export async function submitApplication(formData: FormData): Promise<SubmitResult> {
   const field = (name: string) => String(formData.get(name) ?? '');
-  let id: string;
+  const locale = await getLocale();
   try {
-    id = (await createApplication(await getDb(), {
+    const db = await getDb();
+    const sheet = await prepareApplication(db, {
       studentId: field('studentId'),
       studentName: field('studentName'),
       department: field('department'),
       degree: field('degree'),
       coursesA: parseCoursesA(formData),
       courseBCode: field('courseBCode'),
-    })).id;
+    });
+    const text = await getFormText(db, locale);
+    return { ok: true, sheet, barcodeSvg: renderCode128Svg(sheet.barcode), ...text };
   } catch (e) {
-    const error = errorText(await getLocale(), e);
-    return e instanceof DuplicateApplicationError ? { error, existingId: e.existingId } : { error };
+    return { ok: false, error: errorText(locale, e) };
   }
-  redirect(`/apply/${id}`);
 }

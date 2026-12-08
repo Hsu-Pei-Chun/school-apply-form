@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { dict, toLocale } from '@/lib/i18n';
 import { AppError, errorText, msg } from '@/lib/messages';
-import { DuplicateApplicationError } from '@/lib/applications';
 
 describe('toLocale', () => {
   it('只有 en 會切成英文，其餘（含空值、亂值）回到預設中文', () => {
@@ -43,9 +42,6 @@ describe('messages', () => {
     const e = new AppError('headerMissing', { fields: ['teacher', 'time'] });
     expect(e.message).toBe('標題列缺少欄位：教師、上課時間');
     expect(errorText('en', e)).toBe('Header row is missing: Instructor, Class Time');
-  });
-  it('DuplicateApplicationError 也可翻譯', () => {
-    expect(errorText('en', new DuplicateApplicationError('A000001'))).toBe('This student ID has already applied for this X-Class course.');
   });
   it('非 AppError 的錯誤（如資料庫失敗）不顯示原始訊息，改顯示通用訊息', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});

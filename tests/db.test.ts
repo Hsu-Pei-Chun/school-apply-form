@@ -2,19 +2,10 @@ import { describe, it, expect } from 'vitest';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
-import { createDb, databaseConfig, Db } from '@/lib/db/client';
-import { courses, applications, applicationCoursesA, formSettings } from '@/lib/db/schema';
+import { createDb, databaseConfig } from '@/lib/db/client';
+import { courses, formSettings } from '@/lib/db/schema';
 
-const SID = '113000001';
 const CODE = '11510EECS200101';
-const BARCODE = `${SID}-${CODE}-B`;
-const APPLICANT = { studentId: SID, studentName: '學生一', department: '資工系', degree: '大學部' as const };
-
-async function withCourse(): Promise<Db> {
-  const db = await createDb(':memory:');
-  await db.insert(courses).values({ code: CODE, name: '數學', teacher: '王教授', time: 'M1M2', createdAt: '2026-01-01' }).run();
-  return db;
-}
 
 describe('databaseConfig', () => {
   it('有 TURSO_DATABASE_URL 時連線 Turso 並帶 token', () => {
@@ -31,8 +22,6 @@ describe('createDb', () => {
   it('建立所有資料表且可查詢', async () => {
     const db = await createDb(':memory:');
     expect(await db.select().from(courses).all()).toEqual([]);
-    expect(await db.select().from(applications).all()).toEqual([]);
-    expect(await db.select().from(applicationCoursesA).all()).toEqual([]);
     expect(await db.select().from(formSettings).all()).toEqual([]);
   });
 
@@ -71,31 +60,9 @@ describe('createDb', () => {
     expect((await db.select().from(courses).all())[0].code).toBe('11510CS  110400');
   });
 
-  it('applications.student_id 必須 9 碼', async () => {
-    const db = await withCourse();
-    await expect(
-      db.insert(applications).values({ id: 'A000001', ...APPLICANT, studentId: '11300000', courseBCode: CODE, barcode: BARCODE, createdAt: 'z' }).run()
-    ).rejects.toThrow();
-  });
-
-  it('applications.degree 只允許四種學部別', async () => {
-    const db = await withCourse();
-    await expect(
-      db.insert(applications).values({ id: 'A000001', ...APPLICANT, degree: 'bogus' as never, courseBCode: CODE, barcode: BARCODE, createdAt: 'z' }).run()
-    ).rejects.toThrow();
-  });
-
-  it('applications.barcode 必須 27 碼', async () => {
-    const db = await withCourse();
-    await expect(
-      db.insert(applications).values({ id: 'A000001', ...APPLICANT, courseBCode: CODE, barcode: SID + CODE, createdAt: 'z' }).run()
-    ).rejects.toThrow();
-  });
-
-  it('同學號同課程第二筆違反 UNIQUE', async () => {
-    const db = await withCourse();
-    const row = { ...APPLICANT, courseBCode: CODE, barcode: BARCODE, createdAt: '2026-01-01' };
-    await db.insert(applications).values({ id: 'A000001', ...row }).run();
-    await expect(db.insert(applications).values({ id: 'A000002', ...row }).run()).rejects.toThrow();
+  it('申請資料表已移除（申請表不存資料庫）', async () => {
+    const db = await createDb(':memory:');
+    const r = await db.$client.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'application%'");
+    expect(r.rows).toHaveLength(0);
   });
 });
