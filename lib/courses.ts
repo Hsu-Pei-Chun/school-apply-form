@@ -1,6 +1,6 @@
 import { asc, eq, inArray } from 'drizzle-orm';
 import { Db, Executor } from './db/client';
-import { applications, courses, Course } from './db/schema';
+import { courses, Course } from './db/schema';
 import { AppError, msg } from './messages';
 
 export async function listCourses(db: Executor): Promise<Course[]> {
@@ -31,20 +31,10 @@ export async function setCourseActive(db: Executor, code: string, isActive: bool
   await db.update(courses).set({ isActive: isActive ? 1 : 0 }).where(eq(courses.code, code)).run();
 }
 
-/**
- * 批次刪除課程。已有申請單選為 Course B 的課程受外鍵保護不能刪，會略過並回傳於 inUse（請改用停用）。
- */
-export async function deleteCourses(db: Db, codes: string[]): Promise<{ deleted: string[]; inUse: string[] }> {
+/** 批次刪除課程，回傳實際刪除的科號。 */
+export async function deleteCourses(db: Db, codes: string[]): Promise<{ deleted: string[] }> {
   const unique = [...new Set(codes)];
-  if (unique.length === 0) return { deleted: [], inUse: [] };
-  return db.transaction(async (tx) => {
-    const used = await tx.selectDistinct({ code: applications.courseBCode }).from(applications)
-      .where(inArray(applications.courseBCode, unique)).all();
-    const inUse = used.map(r => r.code).sort();
-    const deletable = unique.filter(c => !inUse.includes(c));
-    const deleted = deletable.length
-      ? (await tx.delete(courses).where(inArray(courses.code, deletable)).returning({ code: courses.code }).all()).map(r => r.code).sort()
-      : [];
-    return { deleted, inUse };
-  });
+  if (unique.length === 0) return { deleted: [] };
+  const rows = await db.delete(courses).where(inArray(courses.code, unique)).returning({ code: courses.code }).all();
+  return { deleted: rows.map(r => r.code).sort() };
 }

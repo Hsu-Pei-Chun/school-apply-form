@@ -46,16 +46,3 @@ export function getDb(): Promise<Db> {
 
 /** 資料庫或交易皆可：讓 createCourse 等函式能在 transaction 內重用。 */
 export type Executor = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
-
-/**
- * 是否為 UNIQUE／PRIMARY KEY 衝突。libsql 的錯誤可能被 drizzle 包成 DrizzleQueryError（原始錯誤在 cause），
- * 錯誤碼可能在 code 或 extendedCode，因此逐層檢查。
- */
-export function isUniqueViolation(e: unknown): boolean {
-  for (let cur = e as { code?: unknown; extendedCode?: unknown; message?: unknown; cause?: unknown } | undefined; cur; cur = cur.cause as typeof cur) {
-    const codes = [cur.code, cur.extendedCode].map(String);
-    if (codes.some(c => c === 'SQLITE_CONSTRAINT_UNIQUE' || c === 'SQLITE_CONSTRAINT_PRIMARYKEY')) return true;
-    if (typeof cur.message === 'string' && /UNIQUE constraint failed/.test(cur.message)) return true;
-  }
-  return false;
-}

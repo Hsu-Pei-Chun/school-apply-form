@@ -2,7 +2,7 @@
 
 /* 列印頁例外：不受 app/layout.tsx 的 main.container-narrow（max-width 720px）限制，見 spec §5 */
 /* 只解除 max-width，保留原有 padding（含手機寬度時的左右邊距），避免螢幕預覽模式下紙張貼齊視窗邊緣 */
-main:has(> .print-wrap) { max-width: none; }
+main:has(.print-wrap) { max-width: none; }
 
 .print-wrap { max-width: 210mm; margin: 0 auto; }
 
