@@ -44,7 +44,8 @@ main:has(.print-wrap) { max-width: none; }
 .sheet tr, .sheet-head, .signatures { break-inside: avoid; }
 .sheet th { width: 22%; background: #f1f5f9; font-weight: 600; }
 .courses-a th { width: auto; }
-.courses-a th:first-child, .courses-a td:first-child { width: 10mm; text-align: center; }
+/* 「A1」「A2」編號欄：寬度要容得下兩個字元＋左右內距，且不換行（原本 10mm 會把 A1 擠成上下兩行） */
+.courses-a th:first-child, .courses-a td:first-child { width: 14mm; padding-left: 1.5mm; padding-right: 1.5mm; text-align: center; white-space: nowrap; }
 .terms { padding-left: 6mm; font-size: 11pt; list-style: decimal; }
 .terms li { margin-bottom: 1mm; }
 .signatures { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; margin-top: 8mm; }
