@@ -26,6 +26,7 @@ export default function Nav({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
     { href: '/apply', label: t.navApply },
     ...(isAdmin ? [
       { href: '/admin/courses', label: t.navCourses },
+      { href: '/admin/regular-courses', label: t.navRegular },
       { href: '/admin/settings', label: t.navSettings },
       { href: '/admin/syllabus', label: t.navSyllabus },
     ] : []),

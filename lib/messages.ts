@@ -31,6 +31,11 @@ const zh = {
   wrongPassword: () => '密碼錯誤',
   termsRequired: () => '同意事項至少一條',
   settingTooLong: (p: Params) => `每個欄位最多 ${p.n} 字`,
+  regularNameRequired: () => '課名必填',
+  regularFieldTooLong: () => '欄位過長（課名、教師最多 200 字，時間最多 100 字）',
+  importEmpty: () => '沒有可匯入的課程',
+  courseANotInList: () => '一般課程清單裡找不到選取的課程，請重新選擇（名單可能剛更新）',
+  courseADuplicate: () => '同一門一般課程選了兩次',
   unexpected: () => '系統暫時無法處理，請稍後再試一次；若持續發生，請聯絡課務組。',
 };
 
@@ -58,6 +63,11 @@ const en: Record<MessageKey, (p: Params) => string> = {
   wrongPassword: () => 'Incorrect password.',
   termsRequired: () => 'Enter at least one term.',
   settingTooLong: (p) => `Each field must be at most ${p.n} characters.`,
+  regularNameRequired: () => 'Title is required.',
+  regularFieldTooLong: () => 'A field is too long (title and instructor at most 200 characters, time at most 100).',
+  importEmpty: () => 'There are no courses to import.',
+  courseANotInList: () => 'A selected regular course is no longer in the course list. Please pick it again (the list may have just been updated).',
+  courseADuplicate: () => 'The same regular course was selected twice.',
   unexpected: () => 'Something went wrong. Please try again later. If this keeps happening, contact the Curriculum Division.',
 };
 

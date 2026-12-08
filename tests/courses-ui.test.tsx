@@ -10,21 +10,55 @@ const { default: CourseARows } = await import('@/app/apply/CourseARows');
 const { default: CoursesTable } = await import('@/app/admin/courses/CoursesTable');
 const { default: CoursesPanels } = await import('@/app/admin/courses/CoursesPanels');
 
-const row = (key: number) => ({ key, code: '', name: '', time: '', teacher: '' });
+const row = (key: number) => ({ key, source: 'manual' as const, code: '', name: '', time: '', teacher: '' });
+const listRow = (key: number, code = '') => ({ key, source: 'list' as const, code, name: code ? '電路學' : '', time: code ? 'M3M4' : '', teacher: code ? '王大明' : '' });
+const options = [{ code: '11520EE  201001', name: '電路學', nameEn: 'Circuits', teacher: '王大明', time: 'M3M4' }];
 
 describe('CourseARows', () => {
   it('只有一門時不顯示刪除鈕', () => {
-    const html = renderToStaticMarkup(<CourseARows rows={[row(1)]} max={5} onChange={() => {}} locale="zh" />);
+    const html = renderToStaticMarkup(<CourseARows rows={[row(1)]} max={5} onChange={() => {}} locale="zh" options={[]} />);
     expect(html).not.toContain('刪除第 1 門');
   });
 
   it('多門時刪除鈕為灰色圖示按鈕（不再是紅框），保留 aria-label 與 44px 觸控區', () => {
-    const html = renderToStaticMarkup(<CourseARows rows={[row(1), row(2)]} max={5} onChange={() => {}} locale="zh" />);
+    const html = renderToStaticMarkup(<CourseARows rows={[row(1), row(2)]} max={5} onChange={() => {}} locale="zh" options={[]} />);
     const btn = html.match(/<button[^>]*aria-label="刪除第 2 門"[^>]*>/)?.[0];
     expect(btn).toBeDefined();
     expect(btn).toContain('size-11');
     expect(btn).toContain('text-muted-fg');
     expect(btn).not.toContain('border-danger');
+  });
+
+  it('沒有課程名單時，四欄自行填寫，也不顯示切換連結', () => {
+    const html = renderToStaticMarkup(<CourseARows rows={[row(1)]} max={5} onChange={() => {}} locale="zh" options={[]} />);
+    for (const f of ['code', 'name', 'time', 'teacher']) expect(html).toContain(`name="courseA[0][${f}]"`);
+    expect(html).toContain('name="courseA[0][source]" value="manual"');
+    expect(html).not.toContain('role="combobox"');
+    expect(html).not.toContain('改為自行填寫');
+  });
+
+  it('有課程名單時，未選的列是可搜尋的下拉選單（必填），並可改為自行填寫', () => {
+    const html = renderToStaticMarkup(<CourseARows rows={[listRow(1)]} max={5} onChange={() => {}} locale="zh" options={options} />);
+    expect(html).toMatch(/<input[^>]*role="combobox"[^>]*>/);
+    expect(html).toMatch(/<input[^>]*required=""[^>]*role="combobox"/);
+    expect(html).toContain('name="courseA[0][source]" value="list"');
+    expect(html).not.toContain('name="courseA[0][name]"');
+    expect(html).toContain('共 1 門');
+    expect(html).toContain('名單裡找不到？改為自行填寫');
+  });
+
+  it('已選的列只送科號，畫面顯示課名、時間、教師與「重選」', () => {
+    const html = renderToStaticMarkup(<CourseARows rows={[listRow(1, '11520EE  201001')]} max={5} onChange={() => {}} locale="zh" options={options} />);
+    expect(html).toContain('<input type="hidden" name="courseA[0][code]" value="11520EE  201001"/>');
+    for (const v of ['電路學', 'M3M4', '王大明', '重選']) expect(html).toContain(v);
+    expect(html).not.toContain('role="combobox"');
+  });
+});
+
+describe('courseAMissing', () => {
+  it('名單列：未選算 1 欄；自行填寫列：算空白欄數', async () => {
+    const { courseAMissing } = await import('@/app/apply/CourseARows');
+    expect(courseAMissing([listRow(1), listRow(2, '11520EE  201001'), { ...row(3), code: 'X' }])).toBe(1 + 0 + 3);
   });
 });
 

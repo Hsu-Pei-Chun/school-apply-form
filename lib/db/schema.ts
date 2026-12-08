@@ -16,6 +16,23 @@ export const courses = sqliteTable(
   (t) => [check('courses_code_len', sql`length(${t.code}) = 15`)]
 );
 
+// 一般課程（Course A）名單：課務組匯入當學期全部開課資料，學生從清單搜尋選取 A 課程。
+// 每次匯入都整批取代（先清空再寫入），不保留舊學期資料。
+export const regularCourses = sqliteTable(
+  'regular_courses',
+  {
+    code: text('code').primaryKey(),
+    name: text('name').notNull(),
+    nameEn: text('name_en').notNull().default(''),
+    teacher: text('teacher').notNull().default(''),
+    time: text('time').notNull().default(''),
+    importedAt: text('imported_at').notNull(),
+  },
+  (t) => [check('regular_courses_code_len', sql`length(${t.code}) = 15`)]
+);
+
+export type RegularCourse = typeof regularCourses.$inferSelect;
+
 // 申請表是一次性產出，不存資料庫（原本的 applications／application_courses_a 已在 0004 migration 移除）。
 
 export type Course = typeof courses.$inferSelect;

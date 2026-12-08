@@ -20,16 +20,24 @@ main:has(.print-wrap) { max-width: none; }
 .sheet-title { flex: 1; }
 .sheet-title h1 { font-size: 18pt; font-weight: 700; letter-spacing: 0.05em; }
 .sheet-title p { font-size: 10pt; color: #333; }
-.barcode { flex: 0 0 auto; text-align: center; padding: 5mm; border: 1px solid #000; }
-.barcode svg { width: 70mm; max-width: 100%; height: auto; display: block; }
-.barcode .human { font-family: ui-monospace, monospace; font-size: 9pt; margin-top: 1mm; letter-spacing: 0.08em; }
+.barcode-zone { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid #000; margin-bottom: 5mm; break-inside: avoid; }
+.barcode-zone > div { padding: 2.5mm 4mm; min-width: 0; }
+.barcode-zone > .zone-b { border-left: 1px dashed #000; }
+.barcode-zone h3 { font-size: 9.5pt; font-weight: 700; margin-bottom: 1.5mm; line-height: 1.3; }
+.bc-item { display: flex; align-items: center; gap: 2mm; margin-bottom: 1.8mm; }
+.bc-item:last-child { margin-bottom: 0; }
+.bc-no { flex: 0 0 7mm; font-weight: 700; font-size: 10pt; }
+.bc { min-width: 0; text-align: center; }
+.bc svg { width: 62mm; max-width: 100%; height: auto; display: block; }
+.bc .human { font-family: ui-monospace, monospace; font-size: 7.5pt; letter-spacing: 0.05em; line-height: 1.2; }
+.bc-none { font-size: 9pt; color: #333; }
 .sheet section { margin-bottom: 5mm; }
 .sheet h2 { font-size: 12pt; font-weight: 700; margin-bottom: 2mm; }
 /* 固定欄寬＋任意處斷行：課程欄位若是一長串沒有空格的文字（最多 100 字），表格才不會被撐出紙張 */
 .sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .sheet th, .sheet td { border: 1px solid #000; padding: 2mm 3mm; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
 /* 科號含補位空格要原樣保留（pre），但仍允許在必要時換行（pre-wrap） */
-.sheet .code, .barcode .human { white-space: pre-wrap; }
+.sheet .code, .bc .human { white-space: pre-wrap; }
 .courses-a th:nth-child(2) { width: 24%; }
 .courses-a th:nth-child(4) { width: 16%; }
 .courses-a th:nth-child(5) { width: 20%; }
@@ -37,7 +45,7 @@ main:has(.print-wrap) { max-width: none; }
 .sheet tr, .sheet-head, .signatures { break-inside: avoid; }
 .sheet th { width: 22%; background: #f1f5f9; font-weight: 600; }
 .courses-a th { width: auto; }
-.courses-a th:first-child, .courses-a td:first-child { width: 8mm; text-align: center; }
+.courses-a th:first-child, .courses-a td:first-child { width: 10mm; text-align: center; }
 .terms { padding-left: 6mm; font-size: 11pt; list-style: decimal; }
 .terms li { margin-bottom: 1mm; }
 .signatures { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; margin-top: 8mm; }
@@ -48,7 +56,8 @@ main:has(.print-wrap) { max-width: none; }
 
 @media (max-width: 640px) {
   .sheet-head { flex-direction: column; }
-  .barcode { align-self: flex-end; max-width: 100%; box-sizing: border-box; }
+  .barcode-zone { grid-template-columns: 1fr; }
+  .barcode-zone > .zone-b { border-left: 0; border-top: 1px dashed #000; }
   .sheet { padding: 8mm; }
 }
 
@@ -57,7 +66,8 @@ main:has(.print-wrap) { max-width: none; }
 .sheet.pdf-mode { width: 210mm; min-height: 297mm; padding: 15mm; box-shadow: none; border: 0; font-size: 11pt; line-height: 1.45; }
 .sheet.pdf-mode .sheet-title h1 { font-size: 16pt; }
 .sheet.pdf-mode .sheet-head { flex-direction: row; margin-bottom: 4mm; }
-.sheet.pdf-mode .barcode { align-self: flex-start; max-width: none; }
+.sheet.pdf-mode .barcode-zone { grid-template-columns: 1fr 1fr; }
+.sheet.pdf-mode .barcode-zone > .zone-b { border-left: 1px dashed #000; border-top: 0; }
 .sheet.pdf-mode section { margin-bottom: 4mm; }
 .sheet.pdf-mode th, .sheet.pdf-mode td { padding: 1.5mm 3mm; }
 .sheet.pdf-mode .signatures { margin-top: 6mm; }
@@ -70,6 +80,9 @@ main:has(.print-wrap) { max-width: none; }
   .print-wrap { max-width: none; }
   .sheet { box-shadow: none; border: 0; padding: 0; min-height: auto; font-size: 11pt; line-height: 1.45; }
   .sheet-title h1 { font-size: 16pt; }
+  /* 手機上列印時條碼區仍維持左右兩欄 */
+  .barcode-zone { grid-template-columns: 1fr 1fr; }
+  .barcode-zone > .zone-b { border-left: 1px dashed #000; border-top: 0; }
   /* 收緊間距，讓英文版（字數較多）也能維持一頁 */
   .sheet-head { margin-bottom: 4mm; }
   .sheet section { margin-bottom: 4mm; }
@@ -92,3 +105,5 @@ main:has(.print-wrap) { max-width: none; }
 .sheet.dense .signatures span { margin-bottom: 5mm; }
 .sheet.dense .sheet-foot { margin-top: 4mm; }
 .sheet.dense .note { font-size: 9pt; }
+.sheet.dense .barcode-zone { margin-bottom: 3mm; }
+.sheet.dense .bc-item { margin-bottom: 1mm; }

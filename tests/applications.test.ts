@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createDb, Db } from '@/lib/db/client';
 import { createCourse, setCourseActive } from '@/lib/courses';
-import { prepareApplication, makeBarcode } from '@/lib/applications';
+import { prepareApplication, makeBarcode, makeCourseABarcode } from '@/lib/applications';
+import { replaceRegularCourses, parseRegularImport } from '@/lib/regular-courses';
 
 const SID = '113000001';
 const B1 = '11510EECS200101';
@@ -43,7 +44,7 @@ describe('prepareApplication', () => {
     await prepareApplication(db, base);
     await prepareApplication(db, base);
     const tables = await db.$client.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-    expect(tables.rows.map(r => r.name)).toEqual(['courses', 'form_settings', 'syllabi']);
+    expect(tables.rows.map(r => r.name)).toEqual(['courses', 'form_settings', 'regular_courses', 'syllabi']);
   });
   it('同學號同 B 課程可以再產生一次（不存資料，也就不擋重複）', async () => {
     const first = await prepareApplication(db, base);
@@ -57,7 +58,7 @@ describe('prepareApplication', () => {
   });
   it('A 課程欄位會 trim', async () => {
     const a = await prepareApplication(db, { ...base, coursesA: [{ code: ' EE2010 ', name: ' 電路學', time: 'M3M4 ', teacher: '林教授' }] });
-    expect(a.coursesA).toEqual([A1]);
+    expect(a.coursesA).toEqual([{ ...A1, nameEn: '', source: 'manual', barcode: null }]);
   });
   it('學號非 9 碼數字', async () => {
     for (const studentId of ['11300000', '1130000011', '11300000A', '']) {
@@ -101,5 +102,46 @@ describe('prepareApplication', () => {
     const a = await prepareApplication(db, { ...base, courseBCode: BS });
     expect(a.barcode).toBe(`${SID}-${BS}-B`);
     expect(a.barcode.length).toBe(27);
+  });
+});
+
+describe('一般課程 A 從名單選取', () => {
+  const LIST = '科號\t中文課名\t英文課名\t上課時間\t教師\n11520EE  201001\t電路學\tCircuits\tM3M4R3\t王大明\n11520CS  342301\t作業系統\tOperating Systems\tT5T6R5\t李小華\n11520MATH102002\t微積分二\tCalculus II\t\t';
+  beforeEach(async () => { await replaceRegularCourses(db, parseRegularImport(LIST)); });
+
+  it('A 條碼格式為 學號-科號-A，共 27 碼', () => {
+    expect(makeCourseABarcode(SID, '11520EE  201001')).toBe('113000001-11520EE  201001-A');
+    expect(makeCourseABarcode(SID, '11520EE  201001')).toHaveLength(27);
+  });
+
+  it('只送科號，課名、時間、教師以名單為準，每門各一個條碼', async () => {
+    const a = await prepareApplication(db, { ...base, coursesA: [
+      { source: 'list', code: '11520CS  342301', name: '亂打的', time: '', teacher: '' },
+      { source: 'list', code: '11520EE  201001', name: '', time: '', teacher: '' },
+    ] });
+    expect(a.coursesA).toEqual([
+      { source: 'list', code: '11520CS  342301', name: '作業系統', nameEn: 'Operating Systems', time: 'T5T6R5', teacher: '李小華', barcode: `${SID}-11520CS  342301-A` },
+      { source: 'list', code: '11520EE  201001', name: '電路學', nameEn: 'Circuits', time: 'M3M4R3', teacher: '王大明', barcode: `${SID}-11520EE  201001-A` },
+    ]);
+  });
+
+  it('名單裡時間、教師空白的課也可以選', async () => {
+    const a = await prepareApplication(db, { ...base, coursesA: [{ source: 'list', code: '11520MATH102002', name: '', time: '', teacher: '' }] });
+    expect(a.coursesA[0]).toMatchObject({ name: '微積分二', time: '', teacher: '', barcode: `${SID}-11520MATH102002-A` });
+  });
+
+  it('名單選取與自行填寫可以混用；自行填寫的沒有條碼', async () => {
+    const a = await prepareApplication(db, { ...base, coursesA: [{ source: 'list', code: '11520EE  201001', name: '', time: '', teacher: '' }, A2] });
+    expect(a.coursesA.map(c => c.barcode)).toEqual([`${SID}-11520EE  201001-A`, null]);
+  });
+
+  it('名單裡沒有的科號（例如名單剛重新匯入）', async () => {
+    await expect(prepareApplication(db, { ...base, coursesA: [{ source: 'list', code: '11520XX  999999', name: '', time: '', teacher: '' }] }))
+      .rejects.toThrow('一般課程清單裡找不到選取的課程');
+  });
+
+  it('同一門課選兩次', async () => {
+    const c = { source: 'list' as const, code: '11520EE  201001', name: '', time: '', teacher: '' };
+    await expect(prepareApplication(db, { ...base, coursesA: [c, c] })).rejects.toThrow('同一門一般課程選了兩次');
   });
 });
