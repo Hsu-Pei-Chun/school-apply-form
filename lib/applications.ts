@@ -33,7 +33,7 @@ export type ApplicationSheet = ApplicantInput & {
   createdAt: string;
 };
 
-export const MAX_COURSES_A = 5;
+export const MAX_COURSES_A = 3;
 export const MAX_APPLICANT_FIELD = 50;
 export const STUDENT_ID_RE = /^\d{9}$/;
 
