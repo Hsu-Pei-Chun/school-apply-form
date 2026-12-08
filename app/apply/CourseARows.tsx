@@ -46,7 +46,7 @@ export default function CourseARows({ rows, max, onChange, locale }: Props) {
               <div key={f} className="flex min-w-0 flex-col gap-1.5">
                 <label htmlFor={id} className="text-sm font-medium md:sr-only">{label}</label>
                 <input id={id} name={`courseA[${i}][${f}]`} className={`input min-w-0 ${f === 'code' || f === 'time' ? 'font-mono' : ''}`}
-                  required maxLength={100} value={r[f]} onChange={e => update(i, f, e.target.value)} placeholder={hint} />
+                  required maxLength={100} autoComplete="off" value={r[f]} onChange={e => update(i, f, e.target.value)} placeholder={hint} />
               </div>
             );
           })}

@@ -33,6 +33,8 @@ export default function ApplyForm({ courses, maxCoursesA, locale }: { courses: C
 
   // 送出鈕不預先停用：一般欄位交給瀏覽器的 required 驗證（會捲到並標出第一個缺漏欄位，通過才會觸發 submit）；
   // 課程 B 的值放在 hidden input，瀏覽器驗不到，這裡自己擋並把焦點移到搜尋框。
+  // 申請表是一次性產出：整張表單與每個欄位都設 autoComplete="off"，請瀏覽器不要記錄、帶出或詢問是否儲存輸入過的資料
+  // （公用電腦上會讓下一位使用者看到前一位的姓名、學號）。
   // 刻意用 onSubmit 而不是 <form action>：React 19 會在 action 結束後重設未受控欄位。
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -54,7 +56,7 @@ export default function ApplyForm({ courses, maxCoursesA, locale }: { courses: C
   );
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-wrap items-start gap-6">
+    <form onSubmit={onSubmit} autoComplete="off" className="flex flex-wrap items-start gap-6">
       <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
         <FormSection id="applicant" n={1} done={applicantMissing === 0} title={t.applicant}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -63,15 +65,15 @@ export default function ApplyForm({ courses, maxCoursesA, locale }: { courses: C
                 pattern="\d{9}" minLength={9} maxLength={9} autoComplete="off" value={applicant.studentId} onChange={set('studentId')} />
             </Field>
             <Field id="studentName" label={t.studentName}>
-              <input id="studentName" name="studentName" className="input" required maxLength={50} autoComplete="name"
+              <input id="studentName" name="studentName" className="input" required maxLength={50} autoComplete="off"
                 value={applicant.studentName} onChange={set('studentName')} />
             </Field>
             <Field id="department" label={t.department} hint={t.departmentHint}>
-              <input id="department" name="department" className="input" required maxLength={50}
+              <input id="department" name="department" className="input" required maxLength={50} autoComplete="off"
                 value={applicant.department} onChange={set('department')} />
             </Field>
             <Field id="degree" label={t.degree}>
-              <select id="degree" name="degree" className="input" required value={applicant.degree} onChange={set('degree')}>
+              <select id="degree" name="degree" className="input" required autoComplete="off" value={applicant.degree} onChange={set('degree')}>
                 <option value="" disabled>{t.select}</option>
                 {DEGREES.map(g => <option key={g} value={g}>{d.degrees[g]}</option>)}
               </select>

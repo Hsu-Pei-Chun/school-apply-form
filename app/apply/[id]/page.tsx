@@ -81,8 +81,8 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
         </section>
 
         <section className="signatures">
-          <div><span>{t.signTeacher}</span><div className="line" /></div>
           <div><span>{t.signStudent}</span><div className="line" /></div>
+          <div><span>{t.signTeacher}</span><div className="line" /></div>
           <div><span>{t.appliedAt}</span><div className="line">{formatDate(a.createdAt)}</div></div>
         </section>
 
