@@ -10,18 +10,14 @@ import { errorText } from '@/lib/messages';
 function parseCoursesA(formData: FormData): CourseAInput[] {
   const rows: CourseAInput[] = [];
   for (let i = 0; i <= MAX_COURSES_A; i++) {
-    const get = (f: string) => formData.get(`courseA[${i}][${f}]`);
-    if (get('code') === null && get('name') === null) continue;
-    rows.push({
-      code: String(get('code') ?? ''), name: String(get('name') ?? ''),
-      time: String(get('time') ?? ''), teacher: String(get('teacher') ?? ''),
-    });
+    const code = formData.get(`courseA[${i}][code]`);
+    if (code !== null) rows.push({ code: String(code) });
   }
   return rows;
 }
 
 export type SubmitResult =
-  | { ok: true; sheet: ApplicationSheet; barcodeSvg: string; terms: string[]; submitNote: string }
+  | { ok: true; sheet: ApplicationSheet; barcodeSvg: string; courseABarcodeSvgs: string[]; terms: string[]; submitNote: string }
   | { ok: false; error: string };
 
 /**
@@ -41,7 +37,12 @@ export async function submitApplication(formData: FormData): Promise<SubmitResul
       courseBCode: field('courseBCode'),
     });
     const text = await getFormText(db, locale);
-    return { ok: true, sheet, barcodeSvg: renderCode128Svg(sheet.barcode), ...text };
+    return {
+      ok: true, sheet, barcodeSvg: renderCode128Svg(sheet.barcode, 10),
+      // 每門一般課程各一個條碼
+      courseABarcodeSvgs: sheet.coursesA.map(c => renderCode128Svg(c.barcode, 10)),
+      ...text,
+    };
   } catch (e) {
     return { ok: false, error: errorText(locale, e) };
   }

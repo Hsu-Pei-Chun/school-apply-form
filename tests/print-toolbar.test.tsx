@@ -73,7 +73,7 @@ describe('下載 PDF', () => {
     const css = readFileSync(path.join(__dirname, '../app/apply/_sheet/print.css'), 'utf-8');
     expect(css).toMatch(/\.sheet table\s*{[^}]*table-layout:\s*fixed/);
     expect(css).toMatch(/\.sheet th, \.sheet td\s*{[^}]*overflow-wrap:\s*anywhere/);
-    expect(css).toMatch(/\.sheet \.code, \.barcode \.human\s*{[^}]*white-space:\s*pre-wrap/);
+    expect(css).toMatch(/\.sheet \.code, \.bc \.human\s*{[^}]*white-space:\s*pre-wrap/);
   });
 
   it('緊湊版面 .dense 規則在 @media 外且排在 .pdf-mode 之後（同權重才蓋得過）', () => {

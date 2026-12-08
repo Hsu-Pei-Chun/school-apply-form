@@ -5,7 +5,7 @@ import Button from '@/components/Button';
 import Field from '@/components/Field';
 import { DEGREES } from '@/lib/degrees';
 import { dict, Locale } from '@/lib/i18n';
-import CourseARows, { COURSE_A_FIELDS, CourseARow } from './CourseARows';
+import CourseARows, { CourseARow, RegularOption, courseAMissing as countCourseAMissing, emptyCourseARow } from './CourseARows';
 import CourseBPicker, { CourseOption, courseTitle } from './CourseBPicker';
 import FormSection from './FormSection';
 import { submitApplication, type SubmitResult } from './actions';
@@ -16,11 +16,13 @@ import './_sheet/print.css';
 
 type Applicant = { studentId: string; studentName: string; department: string; degree: string };
 
-export default function ApplyForm({ courses, maxCoursesA, locale }: { courses: CourseOption[]; maxCoursesA: number; locale: Locale }) {
+type Props = { courses: CourseOption[]; regularCourses?: RegularOption[]; maxCoursesA: number; locale: Locale };
+
+export default function ApplyForm({ courses, regularCourses = [], maxCoursesA, locale }: Props) {
   const d = dict(locale);
   const t = d.apply;
   const [applicant, setApplicant] = useState<Applicant>({ studentId: '', studentName: '', department: '', degree: '' });
-  const [rows, setRows] = useState<CourseARow[]>([{ key: 1, code: '', name: '', time: '', teacher: '' }]);
+  const [rows, setRows] = useState<CourseARow[]>([emptyCourseARow(1)]);
   const [courseB, setCourseB] = useState('');
   const [error, setError] = useState<string | null>(null);
   // 產生好的申請表只放在這個分頁的記憶體裡，伺服器不留存
@@ -33,7 +35,7 @@ export default function ApplyForm({ courses, maxCoursesA, locale }: { courses: C
   // 摘要欄的填寫狀態
   const applicantMissing = (Object.keys(applicant) as Array<keyof Applicant>)
     .filter(k => (k === 'studentId' ? !/^\d{9}$/.test(applicant[k]) : !applicant[k].trim())).length;
-  const courseAMissing = rows.reduce((n, r) => n + COURSE_A_FIELDS.filter(f => !r[f].trim()).length, 0);
+  const courseAMissing = countCourseAMissing(rows);
   const picked = courses.find(c => c.code === courseB);
 
   // 送出鈕不預先停用：一般欄位交給瀏覽器的 required 驗證（會捲到並標出第一個缺漏欄位，通過才會觸發 submit）；
@@ -67,7 +69,7 @@ export default function ApplyForm({ courses, maxCoursesA, locale }: { courses: C
       <div className="print-wrap">
         <PrintToolbar locale={locale} barcode={result.sheet.barcode} onBack={() => { setResult(null); window.scrollTo(0, 0); }} />
         <SheetFit key={result.sheet.barcode + result.sheet.createdAt} locale={locale} />
-        <ApplicationSheet sheet={result.sheet} barcodeSvg={result.barcodeSvg} terms={result.terms} submitNote={result.submitNote} locale={locale} />
+        <ApplicationSheet sheet={result.sheet} barcodeSvg={result.barcodeSvg} courseABarcodeSvgs={result.courseABarcodeSvgs} terms={result.terms} submitNote={result.submitNote} locale={locale} />
       </div>
     );
   }
@@ -104,7 +106,7 @@ export default function ApplyForm({ courses, maxCoursesA, locale }: { courses: C
           </FormSection>
 
           <FormSection id="courseA" n={2} done={courseAMissing === 0} title={t.courseATitle} sub={t.courseASub(maxCoursesA)}>
-            <CourseARows rows={rows} max={maxCoursesA} onChange={setRows} locale={locale} />
+            <CourseARows rows={rows} max={maxCoursesA} onChange={setRows} locale={locale} options={regularCourses} />
           </FormSection>
 
           <FormSection id="courseB" n={3} done={Boolean(picked)} title={t.courseB} sub={t.courseBSub}>
@@ -136,7 +138,7 @@ export default function ApplyForm({ courses, maxCoursesA, locale }: { courses: C
               {error}
             </p>
           )}
-          <Button type="submit" variant="primary" loading={pending} className="min-h-12 text-base">{t.submit}</Button>
+          <Button type="submit" variant="primary" loading={pending} disabled={regularCourses.length === 0} className="min-h-12 text-base">{t.submit}</Button>
           <p className="text-sm leading-relaxed text-muted-fg">{t.submitNote}</p>
         </aside>
       </form>

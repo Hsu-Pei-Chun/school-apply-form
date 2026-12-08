@@ -50,8 +50,14 @@ describe('ApplyForm', () => {
     expect(html).toMatch(/class="font-mono whitespace-pre">11510CS  110400</);
   });
 
-  it('送出鈕不預先停用，讓瀏覽器驗證能指出缺漏的欄位', () => {
+  it('名單尚未匯入時，送出鈕停用（一般課程只能從名單選）', () => {
     const html = renderToStaticMarkup(<ApplyForm courses={courses} maxCoursesA={5} locale="zh" />);
+    expect(html.match(/<button type="submit"[^>]*>/)?.[0]).toContain('disabled=""');
+  });
+
+  it('送出鈕不預先停用，讓瀏覽器驗證能指出缺漏的欄位', () => {
+    const regular = [{ code: '11520EE  201001', name: '電路學', nameEn: 'Circuits', teacher: '王大明', time: 'M3M4' }];
+    const html = renderToStaticMarkup(<ApplyForm courses={courses} regularCourses={regular} maxCoursesA={5} locale="zh" />);
     const submit = html.match(/<button type="submit"[^>]*>/)?.[0];
     expect(submit).toBeDefined();
     expect(submit).not.toContain('disabled=""');

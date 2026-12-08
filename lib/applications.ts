@@ -3,8 +3,11 @@ import { Executor } from './db/client';
 import { courses } from './db/schema';
 import { DEGREES, Degree } from './degrees';
 import { AppError } from './messages';
+import { findRegularCourses } from './regular-courses';
 
-export type CourseAInput = { code: string; name: string; time: string; teacher: string };
+/** 一般課程 A 一律從課務組匯入的名單選取：只採用科號，課名等資料以名單為準，每門印一個條碼。 */
+export type CourseAInput = { code: string };
+export type CourseASheetRow = { code: string; name: string; nameEn: string; time: string; teacher: string; barcode: string };
 
 export type ApplicantInput = { studentId: string; studentName: string; department: string; degree: string };
 
@@ -25,7 +28,7 @@ export type ApplicationSheet = ApplicantInput & {
   courseBTeacher: string;
   courseBTime: string;
   courseBNote: string;
-  coursesA: CourseAInput[];
+  coursesA: CourseASheetRow[];
   barcode: string;
   createdAt: string;
 };
@@ -37,6 +40,11 @@ export const STUDENT_ID_RE = /^\d{9}$/;
 /** 條碼格式：學號-科號-B（9 + 1 + 15 + 1 + 1 = 27 碼）；科號內的補位空格原樣保留。 */
 export function makeBarcode(studentId: string, courseBCode: string): string {
   return `${studentId}-${courseBCode}-B`;
+}
+
+/** 一般課程 A 的條碼：學號-科號-A（同樣 27 碼），每門課一個。 */
+export function makeCourseABarcode(studentId: string, courseACode: string): string {
+  return `${studentId}-${courseACode}-A`;
 }
 
 function normalizeApplicant(input: ApplicantInput): ApplicantInput & { degree: Degree } {
@@ -53,23 +61,23 @@ function normalizeApplicant(input: ApplicantInput): ApplicantInput & { degree: D
   return { ...a, degree: a.degree as Degree };
 }
 
-function normalizeCoursesA(input: CourseAInput[]): CourseAInput[] {
-  const rows = input.map(c => ({
-    code: c.code.trim(), name: c.name.trim(), time: c.time.trim(), teacher: c.teacher.trim(),
-  }));
-  if (rows.length === 0 || rows.some(r => !r.code || !r.name || !r.time || !r.teacher)) {
-    throw new AppError('courseARequired');
-  }
-  if (rows.length > MAX_COURSES_A) throw new AppError('courseATooMany');
-  if (rows.some(r => r.code.length > 100 || r.name.length > 100 || r.time.length > 100 || r.teacher.length > 100)) {
-    throw new AppError('courseATooLong');
-  }
-  return rows;
+async function normalizeCoursesA(db: Executor, studentId: string, input: CourseAInput[]): Promise<CourseASheetRow[]> {
+  // 名單上的科號含補位空格（15 碼），只去掉前後空白
+  const codes = input.map(c => c.code.trim()).filter(Boolean);
+  if (codes.length === 0) throw new AppError('courseARequired');
+  if (codes.length > MAX_COURSES_A) throw new AppError('courseATooMany');
+  if (new Set(codes).size !== codes.length) throw new AppError('courseADuplicate');
+  const found = await findRegularCourses(db, codes);
+  return codes.map(code => {
+    const r = found.get(code);
+    if (!r) throw new AppError('courseANotInList');
+    return { code: r.code, name: r.name, nameEn: r.nameEn, time: r.time, teacher: r.teacher, barcode: makeCourseABarcode(studentId, r.code) };
+  });
 }
 
 export async function prepareApplication(db: Executor, input: CreateApplicationInput): Promise<ApplicationSheet> {
   const applicant = normalizeApplicant(input);
-  const coursesA = normalizeCoursesA(input.coursesA);
+  const coursesA = await normalizeCoursesA(db, applicant.studentId, input.coursesA);
   const b = await db.select().from(courses).where(eq(courses.code, input.courseBCode)).get();
   if (!b || b.isActive !== 1) throw new AppError('courseUnavailable');
   return {
