@@ -17,7 +17,7 @@ export default function ApplicationSheet({ sheet: a, barcodeSvg, courseABarcodeS
         </div>
       </div>
 
-      {/* 條碼區：左邊一般課程 A（每門一個，由上而下 A1、A2…），右邊 X-Class 課程 B；課務組集中在這一區依序掃描 */}
+      {/* 條碼區：左邊一般課程 A（每門一個，由上而下 A1～A3），右邊 X-Class 課程 B；課務組集中在這一區依序掃描 */}
       <div className="barcode-zone">
         <div className="zone-a">
           <h3>{t.zoneA}</h3>

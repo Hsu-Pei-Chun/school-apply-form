@@ -92,8 +92,8 @@ describe('prepareApplication', () => {
   it('A 課程科號空白', async () => {
     await expect(prepareApplication(db, { ...base, coursesA: [{ code: '  ' }] })).rejects.toThrow('一般課程至少選一門');
   });
-  it('A 課程 6 門', async () => {
-    await expect(prepareApplication(db, { ...base, coursesA: ['11520EE  201001', '11520CS  342301', '11520MATH102002', '11520GE  110101', '11520PHYS133001', '11520LANG100100'].map(code => ({ code })) })).rejects.toThrow('一般課程最多五門');
+  it('A 課程 4 門（上限 3 門）', async () => {
+    await expect(prepareApplication(db, { ...base, coursesA: ['11520EE  201001', '11520CS  342301', '11520MATH102002', '11520GE  110101'].map(code => ({ code })) })).rejects.toThrow('一般課程最多三門');
   });
   it('科號含空格：barcode 27 碼且保留空格', async () => {
     const BS = '11510CS  110400';
