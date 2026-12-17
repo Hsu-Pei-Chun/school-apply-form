@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/apply' }));
+let pathname = '/';
+vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
 vi.mock('@/app/login/actions', () => ({ logoutAction: vi.fn() }));
 vi.mock('@/app/locale-actions', () => ({ setLocaleAction: vi.fn() }));
 
@@ -38,6 +39,25 @@ describe('Nav（手機）', () => {
     expect(html).not.toContain('開啟選單');
     expect(html).toMatch(/aria-label="Switch to English"/);
     expect(html).toMatch(/<span class="md:hidden">EN<\/span>/);
+  });
+});
+
+describe('學生申請頁（/apply）只給學生用', () => {
+  it('管理員已登入也不顯示管理頁連結、管理員與登出', () => {
+    pathname = '/apply';
+    const html = renderToStaticMarkup(<Nav isAdmin locale="zh" />);
+    pathname = '/';
+    expect(html).toContain('href="/apply"');
+    expect(html).not.toContain('/admin/');
+    expect(html).not.toContain('登出');
+    expect(html).not.toContain('開啟選單');
+  });
+
+  it('頁尾不顯示管理員登入入口', () => {
+    pathname = '/apply';
+    const html = renderToStaticMarkup(<SiteFooter isAdmin={false} locale="zh" />);
+    pathname = '/';
+    expect(html).not.toContain('/login');
   });
 });
 

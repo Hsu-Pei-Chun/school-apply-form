@@ -12,8 +12,14 @@ const LINK = 'min-h-11 inline-flex items-center rounded-[var(--radius-card)] px-
 
 // 手機（md 以下）只留一行：系統名稱＋語言切換；管理員另有選單按鈕，連結與登出收進展開面板。
 // 學生只有「學生申請」一個連結，手機上省略（點系統名稱回首頁就有「開始填寫」，列印頁也有「回申請頁」）。
-export default function Nav({ isAdmin, locale }: { isAdmin: boolean; locale: Locale }) {
+// /apply 是發給學生的網址：即使管理員已登入，該頁也只顯示學生版導覽（不露出管理頁連結與登出）。
+export function isStudentPage(pathname: string): boolean {
+  return pathname === '/apply' || pathname.startsWith('/apply/');
+}
+
+export default function Nav({ isAdmin: loggedIn, locale }: { isAdmin: boolean; locale: Locale }) {
   const pathname = usePathname();
+  const isAdmin = loggedIn && !isStudentPage(pathname);
   const [pending, startTransition] = useTransition();
   const [menuOpen, setMenuOpen] = useState(false);
   const t = dict(locale).site;
