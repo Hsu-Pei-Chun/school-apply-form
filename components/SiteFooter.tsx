@@ -1,9 +1,15 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { isStudentPage } from '@/components/Nav';
 import { dict, Locale } from '@/lib/i18n';
 
-// 頁尾的管理員入口：導覽列不對學生露出管理頁，管理員從這裡登入
+// 頁尾的管理員入口：導覽列不對學生露出管理頁，管理員從這裡登入。
+// 學生申請頁（/apply）不顯示，學生拿到的網址不會看到任何管理員入口。
 export default function SiteFooter({ isAdmin, locale }: { isAdmin: boolean; locale: Locale }) {
-  if (isAdmin) return null;
+  const pathname = usePathname();
+  if (isAdmin || isStudentPage(pathname)) return null;
   const t = dict(locale).site;
   return (
     <footer className="no-print border-t border-border">
