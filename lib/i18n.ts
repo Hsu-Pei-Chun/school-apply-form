@@ -128,7 +128,7 @@ const zh = {
     studentName: '姓名',
     department: '科系',
     degree: '學部別',
-    code: '科號（課號）',
+    code: '科號',
     name: '課名',
     time: '上課時間',
     teacher: '任課教師',

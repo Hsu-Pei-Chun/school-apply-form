@@ -38,8 +38,13 @@ main:has(.print-wrap) { max-width: none; }
 /* 科號含補位空格要原樣保留（pre），但仍允許在必要時換行（pre-wrap） */
 .sheet .code, .bc .human { white-space: pre-wrap; }
 .courses-a th:nth-child(2) { width: 24%; }
-.courses-a th:nth-child(4) { width: 16%; }
-.courses-a th:nth-child(5) { width: 20%; }
+.courses-a th:nth-child(4) { width: 20%; }
+.courses-a th:nth-child(5) { width: 16%; }
+.applicant thead th { width: 25%; }
+/* 欄寬由第一行（欄位名）決定；英文課名、備註的標題沿用第一欄寬度 */
+.course-b thead th { width: 24%; }
+.course-b thead th:nth-child(2) { width: auto; }
+.course-b thead th:nth-child(4) { width: 16%; }
 /* 內容多到要分頁時，不要把表格列、簽名區、抬頭從中間切開 */
 .sheet tr, .sheet-head, .signatures { break-inside: avoid; }
 .sheet th { width: 22%; background: #f1f5f9; font-weight: 600; }
@@ -59,6 +64,11 @@ main:has(.print-wrap) { max-width: none; }
   .barcode-zone { grid-template-columns: 1fr; }
   .barcode-zone > .zone-b { border-left: 0; border-top: 1px dashed #000; }
   .sheet { padding: 8mm; }
+}
+
+/* 手機螢幕預覽：橫式表格欄位多，縮小字級與內距，學號才不會斷成兩行；不影響列印與 PDF */
+@media screen and (max-width: 640px) {
+  .sheet:not(.pdf-mode) th, .sheet:not(.pdf-mode) td { padding: 1.5mm; font-size: 10pt; }
 }
 
 /* 下載 PDF 用（lib/pdf-export.ts）：畫面外的複本固定為 A4 尺寸，版面與下方列印樣式相同；

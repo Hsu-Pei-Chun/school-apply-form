@@ -45,10 +45,12 @@ export default function ApplicationSheet({ sheet: a, barcodeSvg, courseABarcodeS
 
       <section>
         <h2>{t.s1}</h2>
-        <table>
+        <table className="applicant">
+          <thead>
+            <tr><th>{t.studentId}</th><th>{t.studentName}</th><th>{t.department}</th><th>{t.degree}</th></tr>
+          </thead>
           <tbody>
-            <tr><th>{t.studentId}</th><td>{a.studentId}</td><th>{t.studentName}</th><td>{a.studentName}</td></tr>
-            <tr><th>{t.department}</th><td>{a.department}</td><th>{t.degree}</th><td>{d.degrees[a.degree]}</td></tr>
+            <tr><td>{a.studentId}</td><td>{a.studentName}</td><td>{a.department}</td><td>{d.degrees[a.degree]}</td></tr>
           </tbody>
         </table>
       </section>
@@ -57,13 +59,13 @@ export default function ApplicationSheet({ sheet: a, barcodeSvg, courseABarcodeS
         <h2>{t.s2}</h2>
         <table className="courses-a">
           <thead>
-            <tr><th>#</th><th>{t.code}</th><th>{t.name}</th><th>{t.time}</th><th>{t.teacher}</th></tr>
+            <tr><th>#</th><th>{t.code}</th><th>{t.name}</th><th>{t.teacher}</th><th>{t.time}</th></tr>
           </thead>
           <tbody>
             {a.coursesA.map((c, i) => (
               <tr key={i}>
                 <td>A{i + 1}</td><td className="code">{c.code}</td>
-                <td>{locale === 'en' ? c.nameEn || c.name : c.name}</td><td>{c.time || '—'}</td><td>{c.teacher || '—'}</td>
+                <td>{locale === 'en' ? c.nameEn || c.name : c.name}</td><td>{c.teacher || '—'}</td><td>{c.time || '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -72,10 +74,12 @@ export default function ApplicationSheet({ sheet: a, barcodeSvg, courseABarcodeS
 
       <section>
         <h2>{t.s3}</h2>
-        <table>
+        <table className="course-b">
+          <thead>
+            <tr><th>{t.bCode}</th><th>{t.bName}</th><th>{t.bTeacher}</th><th>{t.time}</th></tr>
+          </thead>
           <tbody>
-            <tr><th>{t.bCode}</th><td className="code">{a.courseBCode}</td><th>{t.time}</th><td>{a.courseBTime}</td></tr>
-            <tr><th>{t.bName}</th><td>{a.courseBName}</td><th>{t.bTeacher}</th><td>{a.courseBTeacher}</td></tr>
+            <tr><td className="code">{a.courseBCode}</td><td>{a.courseBName}</td><td>{a.courseBTeacher}</td><td>{a.courseBTime}</td></tr>
             {a.courseBNameEn && <tr><th>{t.bNameEn}</th><td colSpan={3}>{a.courseBNameEn}</td></tr>}
             {a.courseBNote && <tr><th>{t.note}</th><td colSpan={3}>{a.courseBNote}</td></tr>}
           </tbody>
