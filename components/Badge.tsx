@@ -6,5 +6,5 @@ const TONE: Record<Tone, string> = {
   danger: 'bg-danger-bg text-danger',
 };
 export default function Badge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[tone]}`}>{children}</span>;
+  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-[13px] font-bold ${TONE[tone]}`}>{children}</span>;
 }

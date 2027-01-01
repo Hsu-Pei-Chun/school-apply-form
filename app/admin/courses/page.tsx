@@ -2,6 +2,7 @@ import { getDb } from '@/lib/db/client';
 import { listCourses } from '@/lib/courses';
 import { getLocale } from '@/lib/locale';
 import { dict } from '@/lib/i18n';
+import PageTitle from '@/components/PageTitle';
 import CoursesPanels from './CoursesPanels';
 import CoursesTable from './CoursesTable';
 
@@ -13,10 +14,7 @@ export default async function CoursesPage() {
   const rows = await listCourses(await getDb());
   return (
     <div className="page-wide flex flex-col gap-6">
-      <div>
-        <h1 className="mb-1 text-2xl font-semibold">{t.title}</h1>
-        <p className="text-muted-fg">{t.intro}</p>
-      </div>
+      <PageTitle title={t.title} intro={t.intro} />
       <CoursesPanels locale={locale} />
       <CoursesTable locale={locale} rows={rows} />
     </div>

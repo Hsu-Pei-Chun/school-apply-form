@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import Button from '@/components/Button';
 import { PlusIcon, SearchIcon, TrashIcon } from '@/components/icons';
 import { dict, Locale } from '@/lib/i18n';
 
@@ -14,6 +15,9 @@ export type CourseARow = { key: number; code: string; name: string; time: string
 export const COURSE_A_FIELDS: Array<'code' | 'name' | 'time' | 'teacher'> = ['code', 'name', 'time', 'teacher'];
 
 export const emptyCourseARow = (key: number): CourseARow => ({ key, code: '', name: '', time: '', teacher: '' });
+
+/** 第 i 門的搜尋框 id，錯誤清單用來跳到欄位 */
+export const courseASearchId = (i: number) => `courseA-${i}-search`;
 
 /** 摘要欄用：還有幾門沒選。 */
 export function courseAMissing(rows: CourseARow[]): number {
@@ -40,23 +44,17 @@ function search(options: RegularOption[], q: string): RegularOption[] {
 
 const title = (o: RegularOption, locale: Locale) => (locale === 'en' ? o.nameEn || o.name : o.name);
 
-type PickerProps = { index: number; options: RegularOption[]; taken: Set<string>; locale: Locale; onPick: (o: RegularOption) => void };
+type PickerProps = { index: number; options: RegularOption[]; taken: Set<string>; locale: Locale; invalid: boolean; onPick: (o: RegularOption) => void };
 
 // 可搜尋的下拉選單（ARIA combobox）：打科號、課名或教師，↑↓ 選、Enter 確定、Esc 關閉
-function CoursePicker({ index, options, taken, locale, onPick }: PickerProps) {
+function CoursePicker({ index, options, taken, locale, invalid, onPick }: PickerProps) {
   const t = dict(locale).apply;
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const results = useMemo(() => search(options, query), [options, query]);
-  const id = `courseA-${index}-search`;
-
-  // 有打字但沒選課就送出時，讓瀏覽器驗證停在這一格並提示「請從清單選取」
-  useEffect(() => {
-    inputRef.current?.setCustomValidity(query.trim() ? t.pickFromList : '');
-  }, [query, t.pickFromList]);
+  const id = courseASearchId(index);
 
   function pick(o: RegularOption) {
     if (taken.has(o.code)) return;
@@ -75,26 +73,28 @@ function CoursePicker({ index, options, taken, locale, onPick }: PickerProps) {
   const showList = open && query.trim() !== '';
   return (
     <div className="relative flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium md:sr-only">{t.courseAPickLabel}</label>
+      <label htmlFor={id} className="sr-only">{t.courseAPickLabel}（{t.courseANth(index + 1)}）</label>
       <div className="relative">
         <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-fg" />
-        <input id={id} ref={inputRef} className="input pl-9" required autoComplete="off" role="combobox"
+        <input id={id} className="input pl-9" required aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-note` : undefined} autoComplete="off" role="combobox"
           aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={showList && results[active] ? `${listId}-${active}` : undefined}
           value={query} placeholder={t.courseAPickPlaceholder}
           onChange={e => { setQuery(e.target.value); setOpen(true); setActive(0); }}
           onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown} />
       </div>
+      {/* 有打字但沒從清單點選時，說明要點選才算 */}
+      {invalid && <p id={`${id}-note`} className="text-sm font-bold text-danger">{query.trim() ? t.pickFromList : t.missingCourseA}</p>}
       {showList && (
         <ul id={listId} role="listbox" aria-label={t.courseAPickLabel}
-          className="absolute left-0 right-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-1 shadow-lg">
+          className="absolute left-0 right-0 top-11 z-20 mt-1 max-h-80 overflow-y-auto rounded-[var(--radius-control)] border border-border bg-surface p-1 shadow-lg">
           {results.map((o, i) => {
             const dup = taken.has(o.code);
             return (
               <li key={o.code} id={`${listId}-${i}`} role="option" aria-selected={i === active} aria-disabled={dup || undefined}
                 // mousedown 而不是 click：避免輸入框先 blur 把清單關掉
                 onMouseDown={e => { e.preventDefault(); pick(o); }} onMouseEnter={() => setActive(i)}
-                className={`flex cursor-pointer flex-col gap-0.5 rounded-[var(--radius-card)] px-3 py-2
+                className={`flex cursor-pointer flex-col gap-0.5 rounded-[var(--radius-control)] px-3 py-2
                   ${i === active ? 'bg-primary/10' : ''} ${dup ? 'cursor-not-allowed opacity-50' : ''}`}>
                 <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <span className="font-medium">{title(o, locale)}</span>
@@ -114,14 +114,14 @@ function CoursePicker({ index, options, taken, locale, onPick }: PickerProps) {
   );
 }
 
-type Props = { rows: CourseARow[]; max: number; onChange: (rows: CourseARow[]) => void; locale: Locale; options: RegularOption[] };
+type Props = { rows: CourseARow[]; max: number; onChange: (rows: CourseARow[]) => void; locale: Locale; options: RegularOption[]; showErrors?: boolean };
 
-export default function CourseARows({ rows, max, onChange, locale, options }: Props) {
+export default function CourseARows({ rows, max, onChange, locale, options, showErrors = false }: Props) {
   const t = dict(locale).apply;
   const taken = new Set(rows.filter(r => r.code).map(r => r.code));
 
   if (options.length === 0) {
-    return <p role="alert" className="rounded-[var(--radius-card)] bg-warning-bg px-4 py-3 text-sm text-warning">{t.courseANoList}</p>;
+    return <p role="alert" className="rounded-[var(--radius-control)] bg-warning-bg px-4 py-3 text-sm text-warning">{t.courseANoList}</p>;
   }
 
   const patch = (i: number, p: Partial<CourseARow>) => onChange(rows.map((r, idx) => (idx === i ? { ...r, ...p } : r)));
@@ -136,50 +136,40 @@ export default function CourseARows({ rows, max, onChange, locale, options }: Pr
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-fg">{t.courseAListHint(options.length)}</p>
       {rows.map((r, i) => (
-        <div key={r.key} className="relative flex items-start gap-2 rounded-[var(--radius-card)] border border-border bg-background/60 p-3 md:border-0 md:bg-transparent md:p-0">
-          <span className="flex min-h-11 w-16 shrink-0 items-center text-sm font-medium text-muted-fg md:w-7">
-            <span className="md:hidden">{t.courseANth(i + 1)}</span>
-            <span className="hidden md:inline">{i + 1}</span>
-          </span>
+        <div key={r.key} className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             {r.code ? (
-              <>
+              <div className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-primary bg-tint px-3 py-2">
                 {/* 只送科號，課名等以伺服器上的名單為準 */}
                 <input type="hidden" name={`courseA[${i}][code]`} value={r.code} />
-                <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius-card)] border-2 border-primary bg-primary/5 px-3 py-2">
-                  <span className="whitespace-pre font-mono text-sm">{r.code}</span>
-                  <span className="font-semibold">{r.name}</span>
-                  <span className="font-mono text-sm text-foreground/80">{r.time}</span>
-                  <span className="text-sm text-muted-fg">{r.teacher}</span>
-                  <button type="button" onClick={() => patch(i, { code: '', name: '', time: '', teacher: '' })}
-                    className="ml-auto cursor-pointer rounded text-sm text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                    {t.courseARepick}
-                  </button>
-                </div>
-              </>
+                <span className="flex min-w-0 flex-col">
+                  <span className="font-bold">{r.name}</span>
+                  <span className="text-sm text-muted-fg">{[r.teacher, r.time].filter(Boolean).join('｜')}</span>
+                  <span className="whitespace-pre font-mono text-sm text-muted-fg">{r.code}</span>
+                </span>
+                <Button variant="secondary" type="button" className="shrink-0" aria-label={`${t.courseARepick}（${t.courseANth(i + 1)}）`}
+                  onClick={() => patch(i, { code: '', name: '', time: '', teacher: '' })}>{t.courseARepick}</Button>
+              </div>
             ) : (
-              <CoursePicker index={i} options={options} taken={taken} locale={locale}
+              <CoursePicker index={i} options={options} taken={taken} locale={locale} invalid={showErrors}
                 onPick={o => patch(i, { code: o.code, name: title(o, locale), time: o.time, teacher: o.teacher })} />
             )}
           </div>
           {/* 灰色圖示鈕，hover 才轉紅；只剩一門時不顯示 */}
           {rows.length > 1 && (
             <button type="button" onClick={() => remove(i)} aria-label={t.removeNth(i + 1)} title={t.remove}
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-card)] text-muted-fg
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-muted-fg
                 transition-colors duration-150 hover:bg-danger-bg hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               <TrashIcon className="size-5" />
             </button>
           )}
         </div>
       ))}
-      <button type="button" onClick={add} disabled={rows.length >= max}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-[var(--radius-card)] border border-dashed border-muted-fg/60 bg-surface px-4 font-medium text-primary
-          transition-colors duration-150 hover:border-primary hover:bg-primary/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40
-          disabled:cursor-not-allowed disabled:opacity-50">
-        <PlusIcon className="size-4" /> {t.add}
-      </button>
+      {rows.length < max && (
+        <Button variant="secondary" type="button" onClick={add} className="sm:self-start"><PlusIcon className="size-4" /> {t.add}</Button>
+      )}
+      <p className="text-sm text-muted-fg">{t.courseAListHint(options.length)}</p>
     </div>
   );
 }

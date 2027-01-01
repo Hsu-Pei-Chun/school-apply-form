@@ -2,45 +2,57 @@
 
 @theme {
   /* 取自清大官網 www.nthu.edu.tw：主色清華紫 #721F6E、banner 深紫 #44033F、
-     外框按鈕淡紫 #7E537B、選單 hover 淡黃 #FFFFD6；其餘為中性灰 */
+     外框按鈕淡紫 #7E537B；其餘為中性灰。數值與課程異動申請單（nthu-syllabus-search）一致，改其中一邊時兩邊都要改 */
   --color-primary: #721F6E;      /* 白字對比 9.8:1 */
   --color-primary-hover: #44033F;
   --color-secondary: #7E537B;    /* 連結；白底對比 6.1:1 */
-  --color-highlight: #FFFFD6;    /* 紫底上的 hover 文字 */
-  --color-background: #F6F4F6;
+  --color-background: #F6F4F6;   /* 淺灰底：表頭、唯讀、hover；頁面本身是白底 */
+  --color-tint: #F7F1F7;         /* 淡紫底：已選取的項目 */
   --color-surface: #FFFFFF;
   --color-foreground: #222222;
   --color-muted-fg: #555555;     /* 白底 7.5:1、背景底 6.8:1 */
   --color-border: #CFC8CF;
-  --color-success: #15803D;
-  --color-success-bg: #DCFCE7;
-  --color-warning: #A16207;
-  --color-warning-bg: #FEF9C3;
-  --color-danger: #DC2626;
-  --color-danger-bg: #FEE2E2;
-  --radius-card: 8px;
+  --color-success: #1E6B34;
+  --color-success-bg: #E3F3E7;
+  --color-warning: #8A5A00;
+  --color-warning-bg: #FFF4DB;
+  --color-danger: #B3261E;
+  --color-danger-bg: #FCE8E6;
+  --radius-card: 14px;
+  --radius-control: 10px;        /* 按鈕、輸入框、卡片裡的小區塊 */
   --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-serif: "Noto Serif TC", "PMingLiU", serif;
 }
 
 html { color-scheme: light; }
 body {
-  @apply bg-background text-foreground font-sans antialiased;
+  @apply bg-surface text-foreground font-sans antialiased;
   font-size: 16px;
   line-height: 1.5;
 }
 
-.container-narrow { @apply mx-auto w-full max-w-[720px] px-4 py-6 sm:py-8; }
+/* 內容短時頁尾貼齊視窗底部；只用在螢幕，列印時撐高會多印一頁 */
+@media screen { body { display: flex; flex-direction: column; min-height: 100dvh; } main { flex: 1; } }
+
+.container-narrow { @apply mx-auto w-full max-w-[720px] px-4 sm:px-5 py-6 sm:py-8; }
 /* 欄位多的管理頁（如課程管理）放寬到與導覽列同寬 */
-.container-narrow:has(> .page-wide) { @apply max-w-5xl; }
+.container-narrow:has(> .page-wide) { @apply max-w-[1160px]; }
+/* 有固定底部列的頁面：跳到欄位時不要被底部列蓋住 */
+html:has(.bottom-bar) { scroll-padding-bottom: 7rem; }
 
 /* 放在 components layer：元件上的 utility（pl-9、pr-10、min-h-36、text-sm…）才能覆寫這裡的預設值；
    寫在 layer 外會比所有 utility 優先，覆寫全部失效（例：搜尋圖示壓到 placeholder） */
 @layer components {
   .input {
-    @apply block w-full min-h-11 rounded-[var(--radius-card)] border border-border bg-surface px-3 text-base
+    @apply block w-full min-h-11 rounded-[var(--radius-control)] border border-border bg-surface px-3 text-base
            transition-[border-color,box-shadow] duration-150
            focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30;
+  }
+  .input[aria-invalid="true"] { @apply border-2 border-danger; }
+  /* 下拉選單用自己的箭頭，和右框留出距離 */
+  select.input {
+    @apply appearance-none pr-10;
+    background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2.2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 16px;
   }
 }
 

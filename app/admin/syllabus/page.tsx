@@ -1,5 +1,6 @@
 import Card from '@/components/Card';
 import Button from '@/components/Button';
+import PageTitle from '@/components/PageTitle';
 import { ChevronDownIcon, SearchIcon } from '@/components/icons';
 import { getDb } from '@/lib/db/client';
 import { getLocale } from '@/lib/locale';
@@ -31,14 +32,11 @@ export default async function SyllabusPage({ searchParams }: { searchParams: Pro
   // 搜尋是主要任務放最上面；來源設定不常用，收進 details（沒索引或更新中才自動展開）
   return (
     <div className="page-wide flex flex-col gap-6">
-      <div>
-        <h1 className="mb-1 text-2xl font-semibold">{t.title}</h1>
-        <p className="text-muted-fg">{t.intro}</p>
-      </div>
+      <PageTitle title={t.title} intro={t.intro} />
 
       <Card>
         <form method="get" role="search" className="flex flex-col gap-1.5">
-          <label htmlFor="q" className="font-semibold">{t.keywordLabel}</label>
+          <label htmlFor="q" className="text-sm font-bold">{t.keywordLabel}</label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input id="q" name="q" type="search" defaultValue={q} placeholder={t.keywordPlaceholder} className="input min-w-0 flex-1" />
             <Button type="submit"><SearchIcon /> {t.search}</Button>

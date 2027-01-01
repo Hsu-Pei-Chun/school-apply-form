@@ -1,13 +1,18 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type FormEvent } from 'react';
 import Button from '@/components/Button';
+import ErrorSummary, { type Problem } from '@/components/ErrorSummary';
+import Field from '@/components/Field';
 import { dict, Locale } from '@/lib/i18n';
 import type { FormSettingsInput } from '@/lib/form-settings';
 import { saveSettings, resetSettings } from './actions';
 
 export default function SettingsForm({ initial, locale }: { initial: FormSettingsInput; locale: Locale }) {
-  const t = dict(locale).settings;
+  const d = dict(locale);
+  const t = d.settings;
+  const [problems, setProblems] = useState<Problem[]>([]);
+  const [attempt, setAttempt] = useState(0);
   const [values, setValues] = useState(initial);
   // key 變動時讓 textarea 重新掛載，以顯示儲存後正規化（去空行）或還原後的內容
   const [version, setVersion] = useState(0);
@@ -31,26 +36,37 @@ export default function SettingsForm({ initial, locale }: { initial: FormSetting
   const len = (name: keyof FormSettingsInput) => lens[name] ?? values[name].length;
   const track = (name: keyof FormSettingsInput) => (e: { target: { value: string } }) => setLens(l => ({ ...l, [name]: e.target.value.length }));
 
+  // 用 onSubmit 而不是 <form action>：React 19 會在 action 結束後重設欄位，儲存失敗時剛改的文字會不見
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const found = langs.filter(l => !String(fd.get(`terms${l.suffix}`)).trim())
+      .map(l => ({ id: `terms${l.suffix}`, text: `${d.form.fill(t.terms)}（${l.label}）` }));
+    setProblems(found);
+    setMessage(null);
+    if (found.length) { setAttempt(n => n + 1); return; }
+    startTransition(async () => apply(await saveSettings(fd)));
+  }
+
   return (
-    <form key={version} action={fd => { setMessage(null); startTransition(async () => apply(await saveSettings(fd))); }} className="flex flex-col gap-6">
+    <form key={version} onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
+      <ErrorSummary title={d.form.problems(problems.length)} problems={problems} attempt={attempt} />
       {langs.map(({ suffix, label, lang, limit }) => {
         const total = len(`terms${suffix}`) + len(`submitNote${suffix}`);
         const over = total > limit;
         return (
           <fieldset key={suffix} className="flex flex-col gap-3" lang={lang}>
-            <legend className="mb-1 text-base font-semibold">{label}</legend>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={`terms${suffix}`} className="text-sm font-medium">{t.terms}</label>
+            <legend className="mb-2 text-lg font-bold">{label}</legend>
+            <Field id={`terms${suffix}`} label={t.terms} must={d.form.required} error={problems.find(p => p.id === `terms${suffix}`)?.text} quiet>
               <textarea id={`terms${suffix}`} name={`terms${suffix}`} className="input min-h-36 py-2" required
-                defaultValue={values[`terms${suffix}`]} onChange={track(`terms${suffix}`)} aria-describedby={`length${suffix}`} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={`submitNote${suffix}`} className="text-sm font-medium">{t.submitNote}</label>
+                defaultValue={values[`terms${suffix}`]} onChange={track(`terms${suffix}`)} />
+            </Field>
+            <Field id={`submitNote${suffix}`} label={t.submitNote}>
               <textarea id={`submitNote${suffix}`} name={`submitNote${suffix}`} className="input min-h-20 py-2"
-                defaultValue={values[`submitNote${suffix}`]} onChange={track(`submitNote${suffix}`)} aria-describedby={`length${suffix}`} />
-            </div>
+                defaultValue={values[`submitNote${suffix}`]} onChange={track(`submitNote${suffix}`)} />
+            </Field>
             <p id={`length${suffix}`} aria-live="polite"
-              className={`text-sm ${over ? 'rounded-[var(--radius-card)] bg-warning-bg px-3 py-2 text-warning' : 'text-muted-fg'}`}>
+              className={`text-sm ${over ? 'rounded-[var(--radius-control)] bg-warning-bg px-3 py-2 text-warning' : 'text-muted-fg'}`}>
               {t.lengthHint(total, limit)}{over && <> {t.lengthOver}</>}
             </p>
           </fieldset>
@@ -59,7 +75,7 @@ export default function SettingsForm({ initial, locale }: { initial: FormSetting
 
       {message && (
         <p role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`rounded-[var(--radius-card)] px-3 py-2 text-sm ${message.kind === 'error' ? 'bg-danger-bg text-danger' : 'bg-success-bg text-success'}`}>
+          className={`rounded-[var(--radius-control)] px-3 py-2 text-sm ${message.kind === 'error' ? 'bg-danger-bg text-danger' : 'bg-success-bg text-success'}`}>
           {message.text}
         </p>
       )}
@@ -67,7 +83,7 @@ export default function SettingsForm({ initial, locale }: { initial: FormSetting
       <div className="flex flex-wrap gap-3">
         <Button type="submit" variant="primary" loading={pending}>{t.save}</Button>
         <Button type="button" variant="secondary" disabled={pending}
-          onClick={() => { setMessage(null); startTransition(async () => apply(await resetSettings())); }}>
+          onClick={() => { setMessage(null); setProblems([]); startTransition(async () => apply(await resetSettings())); }}>
           {t.reset}
         </Button>
       </div>

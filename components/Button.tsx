@@ -4,9 +4,9 @@ type Variant = 'primary' | 'secondary' | 'danger';
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean };
 
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-primary text-white hover:bg-primary-hover',
-  secondary: 'border border-border bg-surface text-foreground hover:bg-background',
-  danger: 'border border-danger text-danger bg-surface hover:bg-danger-bg',
+  primary: 'bg-primary font-bold text-white hover:bg-primary-hover',
+  secondary: 'border font-medium border-border bg-surface text-foreground hover:bg-background',
+  danger: 'border font-medium border-danger text-danger bg-surface hover:bg-danger-bg',
 };
 
 export default function Button({ variant = 'primary', loading = false, className = '', children, disabled, ...rest }: Props) {
@@ -15,7 +15,7 @@ export default function Button({ variant = 'primary', loading = false, className
       {...rest}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-card)] px-4 font-medium
+      className={`inline-flex min-h-11 cursor-pointer whitespace-nowrap items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 text-[15px]
         transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40
         disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT[variant]} ${className}`}
     >

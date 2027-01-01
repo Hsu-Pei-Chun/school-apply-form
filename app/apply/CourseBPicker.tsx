@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Button from '@/components/Button';
 import { SearchIcon } from '@/components/icons';
 import { dict, Locale } from '@/lib/i18n';
 
@@ -23,12 +24,18 @@ function matches(c: CourseOption, q: string) {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every(k => hay.includes(k));
 }
 
+// 先列出的門數；其餘按「顯示全部」才展開，不在頁面裡另外開一個捲動區（手機上容易卡住）
+const FIRST = 5;
+
 // 搜尋框＋可直接點選的課程卡片（原生 radio）。送出值走 hidden input：
 // 搜尋把已選的卡片篩掉時，值仍會送出
 export default function CourseBPicker({ courses, value, onChange, error, labelledBy, locale }: Props) {
   const t = dict(locale).apply;
   const [query, setQuery] = useState('');
-  const shown = courses.filter(c => matches(c, query));
+  const [all, setAll] = useState(false);
+  const found = courses.filter(c => matches(c, query));
+  // 已選的課程就算排在後面也要看得到
+  const shown = all ? found : found.filter((c, i) => i < FIRST || c.code === value);
 
   return (
     <div className="flex flex-col gap-3">
@@ -39,22 +46,21 @@ export default function CourseBPicker({ courses, value, onChange, error, labelle
         <input id="courseBSearch" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t.courseBSearch}
           className="input pl-9" autoComplete="off" aria-describedby={error ? 'courseB-error' : undefined} aria-invalid={error ? true : undefined} />
       </div>
-      <p className="text-sm text-muted-fg">{t.courseBCount(courses.length)}</p>
-      {error && <p id="courseB-error" role="alert" className="text-sm text-danger">{error}</p>}
+      {error && <p id="courseB-error" className="text-sm font-bold text-danger">{error}</p>}
 
-      <div role="radiogroup" aria-labelledby={labelledBy} className="flex max-h-[28rem] flex-col gap-2 overflow-y-auto p-1">
+      <div role="radiogroup" aria-labelledby={labelledBy} className="flex flex-col gap-2">
         {shown.map(c => {
           const checked = c.code === value;
           return (
             <label key={c.code}
-              className={`flex cursor-pointer items-start gap-3 rounded-[var(--radius-card)] px-4 py-3 transition-colors duration-150
+              className={`flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] px-4 py-3 transition-colors duration-150
                 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40
-                ${checked ? 'border-2 border-primary bg-primary/5' : 'border border-border bg-surface hover:border-primary/50 hover:bg-background'}`}>
+                ${checked ? 'border-2 border-primary bg-tint' : 'border border-border bg-surface hover:border-primary/50 hover:bg-background'}`}>
               <input type="radio" name="courseBPick" value={c.code} checked={checked} onChange={() => onChange(c.code)}
                 className="mt-1 size-4 shrink-0 cursor-pointer accent-primary focus:outline-none" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="font-semibold">{courseTitle(c, locale)}</span>
+                  <span className="font-bold">{courseTitle(c, locale)}</span>
                   <span className="font-mono text-sm text-foreground/80">{c.time}</span>
                 </span>
                 <span className="text-sm text-muted-fg">
@@ -67,6 +73,7 @@ export default function CourseBPicker({ courses, value, onChange, error, labelle
         })}
         {shown.length === 0 && <p className="px-1 py-4 text-center text-sm text-muted-fg">{t.noMatch}</p>}
       </div>
+      {shown.length < found.length && <Button variant="secondary" type="button" onClick={() => setAll(true)}>{t.showAll(found.length)}</Button>}
     </div>
   );
 }

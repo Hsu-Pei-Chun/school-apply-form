@@ -17,7 +17,7 @@ describe('courses', () => {
 
   it('代碼重複拋錯', async () => {
     await createCourse(db, { code: '11510EECS200101', name: '微積分', teacher: '王教授', time: 'M1M2' });
-    await expect(createCourse(db, { code: '11510EECS200101', name: '線代', teacher: '李教授', time: 'M1M2' })).rejects.toThrow('課程代碼已存在');
+    await expect(createCourse(db, { code: '11510EECS200101', name: '線代', teacher: '李教授', time: 'M1M2' })).rejects.toThrow('科號已存在');
   });
 
   it('停用後不在 active 清單但仍在完整清單', async () => {
