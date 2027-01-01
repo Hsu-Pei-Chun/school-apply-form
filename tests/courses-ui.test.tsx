@@ -44,9 +44,9 @@ describe('CourseARows', () => {
     expect(html).not.toContain('role="combobox"');
   });
 
-  it('名單尚未匯入時顯示提示，不能選課', () => {
+  it('沒有名單時顯示提示，不能選課', () => {
     const html = renderToStaticMarkup(<CourseARows rows={[row(1)]} max={5} onChange={() => {}} locale="zh" options={[]} />);
-    expect(html).toContain('尚未匯入本學期一般課程名單');
+    expect(html).toContain('目前沒有本學期一般課程名單');
     expect(html).not.toContain('role="combobox"');
   });
 });

@@ -1,8 +1,8 @@
 # 課程申請表系統
 
-學生不需登入，自行填寫申請人資料（學號、姓名、科系、學部別），從課務組匯入的一般課程名單搜尋選取 1～3 門一般課程 A（不開放自行輸入，以免科號打錯；名單裡沒有的課，例如外校課程，請洽課務組另以書面申請），再選一門 X-Class 課程 B（科號 15 碼），產生含條碼區的申請表，列印後送交課務組。
+學生不需登入，自行填寫申請人資料（學號、姓名、科系、學部別），從一般課程名單（自動取自校務資訊系統）搜尋選取 1～3 門一般課程 A（不開放自行輸入，以免科號打錯；名單裡沒有的課，例如外校課程，請洽課務組另以書面申請），再選一門 X-Class 課程 B（科號 15 碼），產生含條碼區的申請表，列印後送交課務組。
 
-條碼區在表頭下方：左邊每門從名單選取的一般課程各一個條碼（`學號-科號-A`，27 碼，由上而下 A1～A3），右邊是 X-Class 條碼（`學號-科號-B`，27 碼）。課務組尚未匯入名單時，申請頁無法送出。
+條碼區在表頭下方：左邊每門從名單選取的一般課程各一個條碼（`學號-科號-A`，27 碼，由上而下 A1～A3），右邊是 X-Class 條碼（`學號-科號-B`，27 碼）。沒有名單時，申請頁無法送出。
 
 ## 需求
 
@@ -23,11 +23,17 @@ npm run dev
 - `/login`：管理員登入（密碼為環境變數 `ADMIN_PASSWORD`）
 - `/admin/courses`：課程管理，需管理員登入（新增／停用／批次匯入：貼上 Excel（第一行為標題：科號、中文課名、英文課名、上課時間、教師、備註，順序不限；英文課名、備註可省略）或上傳 UTF-8 CSV，預覽後整批寫入；科號已存在會略過。科號 15 碼可含空格補位（如 `11510AIA 500700`），系統會原樣保留，條碼內也會保留該空格。）
 
-- `/admin/regular-courses`：一般課程（Course A）名單，需管理員登入。上傳校務系統匯出的 Excel（.xlsx，可選工作表）或 UTF-8 CSV；第一行為標題：科號（或 `C_KEY`）、課名必填，英文課名（`C_NAME_EN`）、上課時間、教師可省略，其他欄位略過。多位老師合授的課（同科號多行）自動合併成一門；上課時間 `0` 視為無固定時間；教師姓名中的 `&#NNNNN;` 會轉回中文字。預覽後確認匯入；**每次匯入都整批取代舊名單**，有任何錯誤行就整批不匯入。一次最多 20,000 行。
+- `/admin/regular-courses`：一般課程（Course A）名單，需管理員登入。名單自動取自校務資訊系統每日匯出的 [open_course_data.json](https://www.ccxp.nthu.edu.tw/ccxp/INQUIRE/JH/OPENDATA/open_course_data.json)（科號、中英文課名、上課時間、教師中文姓名），不需人工匯入，做法見下方「一般課程名單的更新」。頁面顯示門數、校方資料更新時間與上次檢查時間，也可按「立即更新」。
 - `/admin/syllabus`：課綱搜尋，需管理員登入。貼上校方課綱總表網址（預設為 115 上學期 `11510all_syllabus_pdf.htm`）後按「儲存網址並更新課綱」，系統會在背景下載總表上所有課綱 PDF、擷取文字存進資料庫；之後輸入關鍵字（可用逗號、頓號分隔多個，符合任一即列出）即可找出包含關鍵字的課程與前後文。第一次更新約需數分鐘，更新期間請保持頁面開啟；之後再按更新只會下載有變更的 PDF（依伺服器的 ETag／Last-Modified 判斷）。掃描圖檔型的 PDF 讀不到文字，不會出現在搜尋結果中。
 - `/admin/settings`：申請表設定，需管理員登入（中、英文各自編輯申請人同意事項與送交說明；資料庫沒有設定時使用 `lib/form-settings.ts` 的預設文字）
 
 導覽列可切換中文／English（記在 `lang` cookie），申請頁、課程管理、列印的申請表都會跟著切換；英文版申請表的學部別顯示英文，X-Class 課程下拉選單顯示英文課名。
+
+## 一般課程名單的更新
+
+- 有人開啟 `/apply`、`/admin/regular-courses` 或呼叫 `/api/health` 時，若距離上次檢查超過 1 小時（上次失敗則 10 分鐘），就在回應送出後於背景檢查來源檔；檔案有變才整批取代名單。`.github/workflows/keep-alive.yml` 每 6 小時呼叫一次 `/api/health`，沒人使用時也會更新。
+- 下載失敗或格式不符時沿用舊名單。超過 24 小時連不上校方，改用 [nthu-courses-excel](https://github.com/Hsu-Pei-Chun/nthu-courses-excel) 定時抓取的同一份檔案（`course-data` 分支）。
+- 來源檔的上課時間附在教室後面，沒有排教室的課在來源檔裡也沒有時間，名單上的時間會是空白。
 
 ## 管理員登入
 
@@ -75,7 +81,7 @@ turso db tokens create school-apply-form       # → TURSO_AUTH_TOKEN
 
 資料表會在網站第一次存取資料庫時自動建立（migration 自動套用），不需手動執行。
 
-**Turso 免費方案閒置 10 天會封存資料庫**，封存後需用 `turso group unarchive <group>` 恢復。`.github/workflows/keep-alive.yml` 每 3 天呼叫一次 `/api/health`（會實際查詢資料庫）以避免封存；GitHub 會在 repo 連續 60 天沒有 commit 時停用排程，屆時需到 Actions 頁面重新啟用。網站網址不同時，在 repo 的 Settings → Secrets and variables → Actions → Variables 設定 `HEALTHCHECK_URL`。
+**Turso 免費方案閒置 10 天會封存資料庫**，封存後需用 `turso group unarchive <group>` 恢復。`.github/workflows/keep-alive.yml` 每 6 小時呼叫一次 `/api/health`（會實際查詢資料庫）以避免封存；GitHub 會在 repo 連續 60 天沒有 commit 時停用排程，屆時需到 Actions 頁面重新啟用。網站網址不同時，在 repo 的 Settings → Secrets and variables → Actions → Variables 設定 `HEALTHCHECK_URL`。
 
 ## 部署
 

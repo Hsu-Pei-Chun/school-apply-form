@@ -2,14 +2,21 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createDb, Db } from '@/lib/db/client';
 import { createCourse, setCourseActive } from '@/lib/courses';
 import { prepareApplication, makeBarcode, makeCourseABarcode } from '@/lib/applications';
-import { replaceRegularCourses, parseRegularImport } from '@/lib/regular-courses';
+import { replaceRegularCourses } from '@/lib/regular-courses';
 
 const SID = '113000001';
 const B1 = '11510EECS200101';
 const B2 = '11510MATH200102';
 const A1 = { code: '11520EE  201001' };
 const A2 = { code: '11520CS  342301' };
-const LIST = '科號\t中文課名\t英文課名\t上課時間\t教師\n11520EE  201001\t電路學\tCircuits\tM3M4R3\t王大明\n11520CS  342301\t作業系統\tOperating Systems\tT5T6R5\t李小華\n11520MATH102002\t微積分二\tCalculus II\t\t\n11520GE  110101\t科技與社會\t\tR7R8\t張文雄\n11520PHYS133001\t普通物理二\t\tM5M6\t林美玲\n11520LANG100100\t英文\t\tF1F2\t陳老師';
+const LIST = [
+  { code: '11520EE  201001', name: '電路學', nameEn: 'Circuits', time: 'M3M4R3', teacher: '王大明' },
+  { code: '11520CS  342301', name: '作業系統', nameEn: 'Operating Systems', time: 'T5T6R5', teacher: '李小華' },
+  { code: '11520MATH102002', name: '微積分二', nameEn: 'Calculus II', time: '', teacher: '' },
+  { code: '11520GE  110101', name: '科技與社會', nameEn: '', time: 'R7R8', teacher: '張文雄' },
+  { code: '11520PHYS133001', name: '普通物理二', nameEn: '', time: 'M5M6', teacher: '林美玲' },
+  { code: '11520LANG100100', name: '英文', nameEn: '', time: 'F1F2', teacher: '陳老師' },
+];
 const applicant = { studentId: SID, studentName: '王小明', department: '資訊工程學系', degree: '大學部' };
 const base = { ...applicant, coursesA: [A1], courseBCode: B1 };
 
@@ -18,7 +25,7 @@ beforeEach(async () => {
   db = await createDb(':memory:');
   await createCourse(db, { code: B1, name: 'X-Class 線代', teacher: '李教授', time: 'M1M2', nameEn: 'Linear Algebra', note: '限大學部' });
   await createCourse(db, { code: B2, name: 'X-Class 機率', teacher: '張教授', time: 'T3T4' });
-  await replaceRegularCourses(db, parseRegularImport(LIST));
+  await replaceRegularCourses(db, LIST);
 });
 
 describe('makeBarcode', () => {
@@ -46,7 +53,7 @@ describe('prepareApplication', () => {
     await prepareApplication(db, base);
     await prepareApplication(db, base);
     const tables = await db.$client.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-    expect(tables.rows.map(r => r.name)).toEqual(['courses', 'form_settings', 'regular_courses', 'syllabi']);
+    expect(tables.rows.map(r => r.name)).toEqual(['courses', 'form_settings', 'regular_courses', 'regular_courses_sync', 'syllabi']);
   });
   it('同學號同 B 課程可以再產生一次（不存資料，也就不擋重複）', async () => {
     const first = await prepareApplication(db, base);

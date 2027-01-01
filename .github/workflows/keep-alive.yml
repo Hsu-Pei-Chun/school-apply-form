@@ -1,12 +1,12 @@
-# 每 3 天呼叫一次網站的健康檢查（會實際查詢資料庫），
-# 避免 Turso 免費方案的資料庫因閒置 10 天被封存。
+# 每 6 小時呼叫一次網站的健康檢查：網站會順便檢查校方的開課資料，有變就更新一般課程名單；
+# 健康檢查也會實際查詢資料庫，避免 Turso 免費方案的資料庫因閒置 10 天被封存。
 # 網址可在 repo 的 Settings → Secrets and variables → Actions → Variables 設定 HEALTHCHECK_URL 覆蓋。
 # 注意：GitHub 會在 repo 連續 60 天沒有任何 commit 時停用排程，屆時需到 Actions 頁面重新啟用。
 name: keep-alive
 
 on:
   schedule:
-    - cron: '0 3 */3 * *'
+    - cron: '7 */6 * * *'
   workflow_dispatch:
 
 jobs:
