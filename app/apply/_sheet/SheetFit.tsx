@@ -48,7 +48,7 @@ export default function SheetFit({ locale }: { locale: Locale }) {
 
   if (fit !== 'overflow') return null;
   return (
-    <p role="status" className="no-print mb-4 rounded-[var(--radius-card)] bg-warning-bg px-4 py-3 text-sm text-warning">
+    <p role="status" className="no-print mb-4 rounded-[var(--radius-control)] bg-warning-bg px-4 py-3 text-sm text-warning">
       {t.overflowWarning}
     </p>
   );

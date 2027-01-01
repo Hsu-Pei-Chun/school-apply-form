@@ -52,14 +52,14 @@ export default function ImportCoursesForm({ locale }: { locale: Locale }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="import-text" className="text-sm font-medium">{t.pasteLabel}</label>
+        <label htmlFor="import-text" className="text-sm font-bold">{t.pasteLabel}</label>
         <textarea id="import-text" className="input min-h-40 font-mono text-sm" value={text}
           onChange={e => { setText(e.target.value); setPlan(null); setMessage(null); }}
           placeholder={t.placeholder} />
         <p className="text-sm text-muted-fg">{t.help}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="import-file" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-card)] border border-border bg-surface px-4 text-sm hover:bg-background">
+        <label htmlFor="import-file" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-[15px] font-medium hover:bg-background">
           <UploadIcon className="size-4" /> {t.upload}
         </label>
         <input id="import-file" ref={fileRef} type="file" accept=".csv,.txt,text/csv,text/plain" className="sr-only" onChange={onFile} />
@@ -73,7 +73,7 @@ export default function ImportCoursesForm({ locale }: { locale: Locale }) {
 
       {message && (
         <p role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`rounded-[var(--radius-card)] px-3 py-2 text-sm ${message.kind === 'error' ? 'bg-danger-bg text-danger' : 'bg-success-bg text-success'}`}>
+          className={`rounded-[var(--radius-control)] px-3 py-2 text-sm ${message.kind === 'error' ? 'bg-danger-bg text-danger' : 'bg-success-bg text-success'}`}>
           {message.text}
         </p>
       )}
@@ -87,7 +87,7 @@ export default function ImportCoursesForm({ locale }: { locale: Locale }) {
       )}
 
       {plan && plan.rows.length > 0 && (
-        <div className="overflow-x-auto rounded-[var(--radius-card)] border border-border">
+        <div className="overflow-x-auto rounded-[var(--radius-control)] border border-border">
           <table className="w-full text-sm">
             <thead className="bg-background text-left text-muted-fg">
               <tr>

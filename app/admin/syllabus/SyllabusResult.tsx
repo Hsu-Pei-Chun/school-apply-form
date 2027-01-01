@@ -5,7 +5,7 @@ import type { SearchResult } from '@/lib/syllabus/store';
 
 function Snippet({ segs }: { segs: Segment[] }) {
   return (
-    <p className="break-words rounded-[var(--radius-card)] bg-background px-3 py-2 text-sm leading-6 text-muted-fg">
+    <p className="break-words rounded-[var(--radius-control)] bg-background px-3 py-2 text-sm leading-6 text-muted-fg">
       {segs.map((s, j) => s.hit
         ? <mark key={j} className="rounded-sm bg-warning-bg px-0.5 font-medium text-foreground">{s.text}</mark>
         : <span key={j}>{s.text}</span>)}
@@ -30,7 +30,7 @@ export default function SyllabusResult({ r, locale }: { r: SearchResult; locale:
           </p>
         </div>
         <a href={r.pdfUrl} target="_blank" rel="noopener noreferrer"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-border px-3 text-sm font-medium text-secondary
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-border px-3 text-sm font-medium text-secondary
             transition-colors duration-150 hover:border-secondary hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           {t.openPdf} <ExternalLinkIcon className="size-4" />
         </a>

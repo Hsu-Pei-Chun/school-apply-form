@@ -35,7 +35,7 @@ export default function PrintToolbar({ locale = 'zh', barcode = '', onBack }: { 
       </button>
       <section aria-labelledby="next-title" className="rounded-[var(--radius-card)] border border-border bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="next-title" className="text-lg font-semibold text-primary">{t.nextTitle}</h2>
+          <h2 id="next-title" className="text-lg font-bold">{t.nextTitle}</h2>
           {barcode && <p className="text-sm text-muted-fg">{t.barcode}　<span className="font-mono whitespace-pre text-foreground">{barcode}</span></p>}
         </div>
         <ol className="mt-3 flex flex-col gap-2">
@@ -52,9 +52,9 @@ export default function PrintToolbar({ locale = 'zh', barcode = '', onBack }: { 
             {!busy && <DownloadIcon />} {busy ? t.pdfBusy : t.pdf}
           </Button>
         </div>
-        <p className="mt-4 rounded-[var(--radius-card)] bg-warning-bg px-3 py-2 text-sm text-warning">{t.notSaved}</p>
+        <p className="mt-4 rounded-[var(--radius-control)] bg-warning-bg px-3 py-2 text-sm text-warning">{t.notSaved}</p>
         {error ? (
-          <p role="alert" className="mt-3 rounded-[var(--radius-card)] bg-danger-bg px-3 py-2 text-sm text-danger">{error}</p>
+          <p role="alert" className="mt-3 rounded-[var(--radius-control)] bg-danger-bg px-3 py-2 text-sm text-danger">{error}</p>
         ) : (
           <p className="mt-3 text-sm text-muted-fg">{t.pdfHint}</p>
         )}

@@ -16,6 +16,27 @@ function matches(c: Course, q: string) {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every(k => hay.includes(k));
 }
 
+// 停用可還原，用開關而不是紅色按鈕；紅色只留給不可復原的刪除
+function OpenSwitch({ course: c, locale }: { course: Course; locale: Locale }) {
+  const t = dict(locale).courses;
+  const on = Boolean(c.isActive);
+  return (
+    <form action={toggleCourse}>
+      <input type="hidden" name="code" value={c.code} />
+      <input type="hidden" name="isActive" value={c.isActive} />
+      <button type="submit" role="switch" aria-checked={on} aria-label={t.openFor(c.code)}
+        className="group inline-flex min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        {/* 開：紫色實心＋白點；關：灰框空心＋灰點（以填滿與否區分，不只靠顏色） */}
+        <span aria-hidden className={`relative inline-block h-6 w-10 rounded-full border-2 transition-colors duration-150
+          ${on ? 'border-primary bg-primary' : 'border-muted-fg bg-surface group-hover:bg-background'}`}>
+          <span className={`absolute top-0.5 size-4 rounded-full transition-[left] duration-150 ${on ? 'left-[18px] bg-white' : 'left-0.5 bg-muted-fg'}`} />
+        </span>
+        {on ? t.active : t.inactive}
+      </button>
+    </form>
+  );
+}
+
 export default function CoursesTable({ locale, rows }: { locale: Locale; rows: Course[] }) {
   const t = dict(locale).courses;
   const [query, setQuery] = useState('');
@@ -74,10 +95,10 @@ export default function CoursesTable({ locale, rows }: { locale: Locale; rows: C
     <section aria-labelledby="courses-list-title" className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
       <div className="flex flex-col gap-3 border-b border-border px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="courses-list-title" className="text-lg font-semibold">
+          <h2 id="courses-list-title" className="text-lg font-bold">
             {t.listTitle}<span className="ml-2 text-sm font-normal text-muted-fg">{t.total(rows.length)}</span>
           </h2>
-          <Button type="button" variant="danger" loading={pending} disabled={picked.length === 0} onClick={onDelete} className="text-sm">
+          <Button type="button" variant="danger" loading={pending} disabled={picked.length === 0} onClick={onDelete} className={picked.length === 0 ? 'max-md:hidden' : ''}>
             {t.deleteSelected(picked.length)}
           </Button>
         </div>
@@ -88,12 +109,12 @@ export default function CoursesTable({ locale, rows }: { locale: Locale; rows: C
             <input id="course-q" type="search" value={query} onChange={e => setQuery(e.target.value)}
               placeholder={t.searchPlaceholder} className="input pl-9" autoComplete="off" />
           </div>
-          {/* 手機上撐滿整列、三顆等寬，筆數變大（全部（800））也不會超出畫面 */}
-          <div role="group" aria-label={t.filterLabel} className="flex w-full overflow-hidden rounded-[var(--radius-card)] border border-border text-sm sm:inline-flex sm:w-auto">
-            {filters.map((f, i) => (
+          {/* 手機上撐滿整列、三顆等寬，筆數變大也不會超出畫面 */}
+          <div role="group" aria-label={t.filterLabel} className="flex w-full gap-0.5 rounded-[var(--radius-control)] border border-border bg-background p-[3px] text-sm sm:w-auto">
+            {filters.map(f => (
               <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}
-                className={`min-h-11 min-w-0 flex-1 cursor-pointer whitespace-nowrap px-2 transition-colors sm:flex-none sm:px-3 duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40
-                  ${i > 0 ? 'border-l border-border' : ''} ${filter === f.key ? 'bg-primary text-white' : 'bg-surface text-foreground hover:bg-background'}`}>
+                className={`min-h-11 min-w-0 flex-1 cursor-pointer whitespace-nowrap rounded-lg px-2 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:flex-none sm:px-4
+                  ${filter === f.key ? 'bg-surface font-bold text-primary shadow-sm' : 'text-muted-fg hover:text-foreground'}`}>
                 {f.label}
               </button>
             ))}
@@ -105,7 +126,33 @@ export default function CoursesTable({ locale, rows }: { locale: Locale; rows: C
           </div>
         )}
       </div>
-      <div className="overflow-x-auto">
+      {/* 手機：一門一列，開關直接看得到，不必左右捲動 */}
+      <ul className="md:hidden">
+        {visible.length > 0 && (
+          <li className="px-4">
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted-fg">
+              <input type="checkbox" className="size-5 cursor-pointer accent-primary" checked={allChecked} onChange={toggleAll} /> {t.selectAll}
+            </label>
+          </li>
+        )}
+        {visible.map(c => (
+          <li key={c.code} className={`flex items-start gap-3 border-t border-border px-4 py-3 ${selected.has(c.code) ? 'bg-tint' : ''}`}>
+            <label className="-my-1 flex min-h-11 shrink-0 cursor-pointer items-center">
+              <input type="checkbox" aria-label={t.selectRow(c.code)} className="size-5 cursor-pointer accent-primary"
+                checked={selected.has(c.code)} onChange={() => toggleOne(c.code)} />
+            </label>
+            <div className="min-w-0 flex-1 text-sm text-muted-fg">
+              <p className={`break-words text-base font-bold ${c.isActive ? 'text-foreground' : ''}`}>{locale === 'en' ? c.nameEn || c.name : c.name}</p>
+              <p>{c.teacher}｜{c.time}</p>
+              <p className="whitespace-pre font-mono">{c.code}</p>
+              {c.note && <p>{c.note}</p>}
+            </div>
+            <OpenSwitch course={c} locale={locale} />
+          </li>
+        ))}
+        {visible.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-fg">{t.noMatch}</li>}
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead className="bg-background text-left text-muted-fg whitespace-nowrap">
             <tr>
@@ -127,7 +174,7 @@ export default function CoursesTable({ locale, rows }: { locale: Locale; rows: C
               const checked = selected.has(c.code);
               const on = Boolean(c.isActive);
               return (
-                <tr key={c.code} className={`border-t border-border align-top ${checked ? 'bg-primary/5' : 'hover:bg-background'} ${on ? '' : 'text-muted-fg'}`}>
+                <tr key={c.code} className={`border-t border-border align-top ${checked ? 'bg-tint' : 'hover:bg-background'} ${on ? '' : 'text-muted-fg'}`}>
                   <td className="py-3 pl-4 pr-2">
                     <input type="checkbox" aria-label={t.selectRow(c.code)} className="size-4 cursor-pointer align-middle accent-primary"
                       checked={checked} onChange={() => toggleOne(c.code)} />
@@ -143,20 +190,7 @@ export default function CoursesTable({ locale, rows }: { locale: Locale; rows: C
                   <td className="min-w-20 px-3 py-3 text-muted-fg">{c.note}</td>
                   <td className="px-3 py-3 whitespace-nowrap text-muted-fg">{formatDate(c.createdAt)}</td>
                   <td className="py-1 pl-3 pr-4">
-                    {/* 停用可還原，用開關而不是紅色按鈕；紅色只留給不可復原的刪除 */}
-                    <form action={toggleCourse}>
-                      <input type="hidden" name="code" value={c.code} />
-                      <input type="hidden" name="isActive" value={c.isActive} />
-                      <button type="submit" role="switch" aria-checked={on} aria-label={t.openFor(c.code)}
-                        className="group inline-flex min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[var(--radius-card)] text-xs text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                        {/* 開：紫色實心＋白點；關：灰框空心＋灰點（以填滿與否區分，不只靠顏色） */}
-                        <span aria-hidden className={`relative inline-block h-6 w-10 rounded-full border-2 transition-colors duration-150
-                          ${on ? 'border-primary bg-primary' : 'border-muted-fg bg-surface group-hover:bg-background'}`}>
-                          <span className={`absolute top-0.5 size-4 rounded-full transition-[left] duration-150 ${on ? 'left-[18px] bg-white' : 'left-0.5 bg-muted-fg'}`} />
-                        </span>
-                        {on ? t.active : t.inactive}
-                      </button>
-                    </form>
+                    <OpenSwitch course={c} locale={locale} />
                   </td>
                 </tr>
               );

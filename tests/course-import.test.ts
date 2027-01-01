@@ -153,7 +153,7 @@ describe('applyCourseImport', () => {
       `${C3}\t線代3\t\tW5W6\t李`,
     ].join('\n')));
     await createCourse(db, { code: C3, name: '併發插入', teacher: '陳', time: 'M1M2' });
-    await expect(applyCourseImport(db, plan)).rejects.toThrow('課程代碼已存在');
+    await expect(applyCourseImport(db, plan)).rejects.toThrow('科號已存在');
     expect((await listCourses(db)).map(c => c.code)).toEqual([C3]);
   });
 });

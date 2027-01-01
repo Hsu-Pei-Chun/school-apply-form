@@ -13,7 +13,7 @@ export default function SiteFooter({ isAdmin, locale }: { isAdmin: boolean; loca
   const t = dict(locale).site;
   return (
     <footer className="no-print border-t border-border">
-      <div className="mx-auto flex max-w-5xl justify-end px-4 py-2">
+      <div className="mx-auto flex max-w-[1160px] justify-end px-4 py-2 sm:px-5">
         <Link href={`/login?next=${encodeURIComponent('/admin/courses')}`}
           className="inline-flex min-h-11 items-center px-2 text-sm text-muted-fg underline-offset-2 hover:text-foreground hover:underline">
           {t.adminLogin}

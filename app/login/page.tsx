@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import Card from '@/components/Card';
+import PageTitle from '@/components/PageTitle';
 import { isAdmin, isAdminConfigured } from '@/lib/admin-auth';
 import { safeNext } from '@/lib/admin-auth-core';
 import { getLocale } from '@/lib/locale';
@@ -15,8 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const t = dict(locale).login;
   return (
     <>
-      <h1 className="mb-1 text-2xl font-semibold">{t.title}</h1>
-      <p className="mb-6 text-muted-fg">{t.intro}</p>
+      <PageTitle title={t.title} intro={t.intro} className="mb-6" />
       <Card>
         {isAdminConfigured()
           ? <LoginForm next={next} locale={locale} />

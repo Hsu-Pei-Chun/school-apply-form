@@ -74,6 +74,30 @@ describe('ApplyForm', () => {
   });
 });
 
+describe('ApplyForm（送出前的提示）', () => {
+  it('不用瀏覽器內建驗證泡泡；四個申請人欄位都標「必填」，還沒按送出前不顯示錯誤', () => {
+    const html = renderToStaticMarkup(<ApplyForm courses={courses} maxCoursesA={3} locale="zh" />);
+    expect(html).toMatch(/<form[^>]*novalidate/i);
+    expect(html.match(/>必填</g)).toHaveLength(4);
+    expect(html).not.toContain('role="alert" tabindex');
+    expect(html).not.toContain('aria-invalid');
+  });
+
+  it('手機的固定底部列顯示進度與下一個還沒填的部分', () => {
+    const html = renderToStaticMarkup(<ApplyForm courses={courses} maxCoursesA={3} locale="zh" />);
+    expect(html).toContain('已完成 0／3');
+    expect(html).toContain('<strong>申請人資料還沒填完</strong>');
+  });
+
+  it('X-Class 課程先列 5 門，其餘按「顯示全部」，不另開捲動區', () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ ...course, code: `11510EECS20010${i}` }));
+    const html = renderToStaticMarkup(<ApplyForm courses={many} maxCoursesA={3} locale="zh" />);
+    expect(html.match(/type="radio"/g)).toHaveLength(5);
+    expect(html).toContain('顯示全部 8 門');
+    expect(html).not.toContain('overflow-y-auto');
+  });
+});
+
 describe('ApplyForm（英文）', () => {
   it('標籤為英文；學部別顯示英文但送出值維持中文', () => {
     const html = renderToStaticMarkup(<ApplyForm courses={courses} maxCoursesA={5} locale="en" />);
@@ -85,8 +109,8 @@ describe('ApplyForm（英文）', () => {
 
   it('X-Class 課程顯示英文課名；無英文課名時退回中文課名', () => {
     expect(renderToStaticMarkup(<ApplyForm courses={courses} maxCoursesA={5} locale="en" />))
-      .toMatch(/<span class="font-semibold">Linear Algebra<\/span>/);
+      .toMatch(/<span class="font-bold">Linear Algebra<\/span>/);
     expect(renderToStaticMarkup(<ApplyForm courses={spacedCourses} maxCoursesA={5} locale="en" />))
-      .toMatch(/<span class="font-semibold">關鍵科技探索<\/span>/);
+      .toMatch(/<span class="font-bold">關鍵科技探索<\/span>/);
   });
 });

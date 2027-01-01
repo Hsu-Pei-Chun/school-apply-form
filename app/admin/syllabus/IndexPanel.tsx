@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/Button';
 import Field from '@/components/Field';
@@ -13,7 +13,8 @@ import { indexStatusAction, startIndexAction } from './actions';
 const POLL_MS = 2000;
 
 export default function IndexPanel({ locale, initialUrl, initialStatus }: { locale: Locale; initialUrl: string; initialStatus: IndexStatus }) {
-  const t = dict(locale).syllabus;
+  const d = dict(locale);
+  const t = d.syllabus;
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
   const [error, setError] = useState('');
@@ -33,7 +34,9 @@ export default function IndexPanel({ locale, initialUrl, initialStatus }: { loca
     return () => clearInterval(timer);
   }, [running, router]);
 
-  async function onSubmit(formData: FormData) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
     setSubmitting(true);
     setError('');
     try {
@@ -48,8 +51,8 @@ export default function IndexPanel({ locale, initialUrl, initialStatus }: { loca
   const pct = status.total ? Math.round((status.processed / status.total) * 100) : 0;
 
   return (
-    <form action={onSubmit} className="flex flex-col gap-4">
-      <Field id="syllabus-url" label={t.urlLabel} hint={t.urlHint} error={error}>
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <Field id="syllabus-url" label={t.urlLabel} hint={t.urlHint} must={d.form.required} error={error}>
         <input id="syllabus-url" name="url" type="url" required defaultValue={initialUrl} className="input" inputMode="url" autoComplete="off" />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
