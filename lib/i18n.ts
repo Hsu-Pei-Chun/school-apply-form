@@ -33,7 +33,7 @@ const zh = {
   },
   form: {
     required: '必填',
-    problems: (n: number) => `還有 ${n} 項要填，點一下跳到欄位`,
+    problems: (n: number) => `還有 ${n} 項要填`,
     fill: (label: string) => `請填寫${label}`,
   },
   home: {
@@ -324,7 +324,7 @@ const en: Dict = {
   },
   form: {
     required: 'Required',
-    problems: (n: number) => `${n} item${n === 1 ? '' : 's'} left. Select one to jump to it.`,
+    problems: (n: number) => `${n} item${n === 1 ? '' : 's'} left to fill in`,
     fill: (label: string) => `Please fill in: ${label}`,
   },
   home: {

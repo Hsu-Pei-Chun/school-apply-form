@@ -41,7 +41,7 @@ export default function SettingsForm({ initial, locale }: { initial: FormSetting
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const found = langs.filter(l => !String(fd.get(`terms${l.suffix}`)).trim())
-      .map(l => ({ id: `terms${l.suffix}`, text: `${d.form.fill(t.terms)}（${l.label}）` }));
+      .map(l => ({ id: `terms${l.suffix}`, label: `${t.terms}（${l.label}）`, text: `${d.form.fill(t.terms)}（${l.label}）` }));
     setProblems(found);
     setMessage(null);
     if (found.length) { setAttempt(n => n + 1); return; }

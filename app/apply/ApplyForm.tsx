@@ -46,9 +46,9 @@ export default function ApplyForm({ courses, regularCourses = [], maxCoursesA, l
   const courseAMissing = countCourseAMissing(rows);
   const picked = courses.find(c => c.code === courseB);
   const problems: Problem[] = [
-    ...Object.entries(applicantErrors).map(([id, text]) => ({ id, text })),
-    ...rows.flatMap((r, i) => (r.code ? [] : [{ id: courseASearchId(i), text: rows.length > 1 ? `${t.missingCourseA}（${t.courseANth(i + 1)}）` : t.missingCourseA }])),
-    ...(picked ? [] : [{ id: 'courseBSearch', text: t.missingCourseB }]),
+    ...Object.entries(applicantErrors).map(([id, text]) => ({ id, label: t[id as keyof Applicant], text })),
+    ...rows.flatMap((r, i) => (r.code ? [] : [{ id: courseASearchId(i), label: rows.length > 1 ? `${t.courseATitle}（${t.courseANth(i + 1)}）` : t.courseATitle, text: t.missingCourseA }])),
+    ...(picked ? [] : [{ id: 'courseBSearch', label: t.courseB, text: t.missingCourseB }]),
   ];
   const showErrors = attempt > 0;
   const fieldError = (k: keyof Applicant) => (showErrors ? applicantErrors[k] : undefined);

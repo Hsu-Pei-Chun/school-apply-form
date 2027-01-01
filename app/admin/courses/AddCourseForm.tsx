@@ -20,8 +20,8 @@ export default function AddCourseForm({ locale }: { locale: Locale }) {
   function check(form: FormData): Problem[] {
     const empty = (name: string) => !String(form.get(name) ?? '').trim();
     return [
-      ...(empty('code') ? [{ id: 'code', text: f.fill(t.code) }] : /^[0-9A-Za-z ]{15}$/.test(String(form.get('code'))) ? [] : [{ id: 'code', text: msg(locale, 'courseCodeFormat') }]),
-      ...(['name', 'teacher', 'time'] as const).filter(empty).map(id => ({ id, text: f.fill(t[id]) })),
+      ...(empty('code') ? [{ id: 'code', label: t.code, text: f.fill(t.code) }] : /^[0-9A-Za-z ]{15}$/.test(String(form.get('code'))) ? [] : [{ id: 'code', label: t.code, text: msg(locale, 'courseCodeFormat') }]),
+      ...(['name', 'teacher', 'time'] as const).filter(empty).map(id => ({ id, label: t[id], text: f.fill(t[id]) })),
     ];
   }
 
