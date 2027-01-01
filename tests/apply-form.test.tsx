@@ -50,7 +50,7 @@ describe('ApplyForm', () => {
     expect(html).toMatch(/class="font-mono whitespace-pre">11510CS  110400</);
   });
 
-  it('名單尚未匯入時，送出鈕停用（一般課程只能從名單選）', () => {
+  it('沒有名單時，送出鈕停用（一般課程只能從名單選）', () => {
     const html = renderToStaticMarkup(<ApplyForm courses={courses} maxCoursesA={5} locale="zh" />);
     expect(html.match(/<button type="submit"[^>]*>/)?.[0]).toContain('disabled=""');
   });

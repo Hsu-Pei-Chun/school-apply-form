@@ -43,6 +43,13 @@
       "when": 1796705870205,
       "tag": "0005_regular_courses",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798798273920,
+      "tag": "0006_regular_courses_sync",
+      "breakpoints": true
     }
   ]
 }

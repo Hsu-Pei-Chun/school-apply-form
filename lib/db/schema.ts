@@ -16,8 +16,8 @@ export const courses = sqliteTable(
   (t) => [check('courses_code_len', sql`length(${t.code}) = 15`)]
 );
 
-// 一般課程（Course A）名單：課務組匯入當學期全部開課資料，學生從清單搜尋選取 A 課程。
-// 每次匯入都整批取代（先清空再寫入），不保留舊學期資料。
+// 一般課程（Course A）名單：自動取自校務資訊系統每日匯出的開課資料，學生從清單搜尋選取 A 課程。
+// 每次更新都整批取代（先清空再寫入），不保留舊學期資料。
 export const regularCourses = sqliteTable(
   'regular_courses',
   {
@@ -32,6 +32,23 @@ export const regularCourses = sqliteTable(
 );
 
 export type RegularCourse = typeof regularCourses.$inferSelect;
+
+// 一般課程名單的同步狀態，只有 id = 1 一列。時間皆為 ISO 字串，空字串表示沒有。
+export const regularCoursesSync = sqliteTable('regular_courses_sync', {
+  id: integer('id').primaryKey(),
+  // 目前名單取自哪裡（school／mirror）與該檔案的 ETag、校方檔案更新時間
+  source: text('source').notNull(),
+  etag: text('etag').notNull(),
+  sourceUpdatedAt: text('source_updated_at').notNull(),
+  // 上次檢查來源（不論成敗）、上次成功連到校方的時間
+  checkedAt: text('checked_at').notNull(),
+  schoolOkAt: text('school_ok_at').notNull(),
+  // 來源檔中因科號或課名不合格而略過的筆數
+  skipped: integer('skipped').notNull(),
+  error: text('error').notNull(),
+});
+
+export type RegularCoursesSync = typeof regularCoursesSync.$inferSelect;
 
 // 申請表是一次性產出，不存資料庫（原本的 applications／application_courses_a 已在 0004 migration 移除）。
 

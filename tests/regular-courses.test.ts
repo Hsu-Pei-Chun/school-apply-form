@@ -1,79 +1,93 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createDb, Db } from '@/lib/db/client';
-import { parseRegularImport, planRegularImport, replaceRegularCourses, listRegularCourses, regularCoursesSummary, MAX_REGULAR_IMPORT_LINES } from '@/lib/regular-courses';
+import { getSyncState, isStale, listRegularCourses, refreshRegularCourses } from '@/lib/regular-courses';
+import { parseOpenCourseData, SOURCES } from '@/lib/open-course-data';
 
-const HEAD = '科號\t中文課名\t英文課名\t上課時間\t教師';
-const row = (code: string, name = '課程', time = 'M1M2', teacher = '老師') => `${code}\t${name}\t\t${time}\t${teacher}`;
+const item = (code: string, name = '課程', time = 'EE資電201\tM1M2\n', teacher = '王大明\tWANG, DA-MING\n') =>
+  ({ 科號: code, 課程中文名稱: name, 課程英文名稱: 'Course', 學分數: '3', 教室與上課時間: time, 授課教師: teacher });
+const json = (...items: unknown[]) => JSON.stringify(items);
 
-let db: Db;
-beforeEach(async () => { db = await createDb(':memory:'); });
+describe('parseOpenCourseData', () => {
+  const one = (...args: Parameters<typeof item>) => parseOpenCourseData(json(item(...args))).courses[0];
 
-describe('parseRegularImport / planRegularImport', () => {
-  it('科號、課名必填；時間、教師可空白；其他欄位順序不限', () => {
-    const rows = parseRegularImport('教師,科號,課程中文名稱,其他\n王大明,11520EE  201001,電路學,x\n,11520GE  110101,科技與社會,');
-    expect(rows.map(r => [r.code, r.name, r.teacher, r.time])).toEqual([['11520EE  201001', '電路學', '王大明', ''], ['11520GE  110101', '科技與社會', '', '']]);
-    expect(planRegularImport(rows)).toMatchObject({ total: 2, okCount: 2, errorCount: 0 });
+  it('只取上課時間、不含教室；只取教師中文姓名；科號補位空格原樣保留', () => {
+    expect(one('11520EE  201001', '電路學')).toEqual({ code: '11520EE  201001', name: '電路學', nameEn: 'Course', time: 'M1M2', teacher: '王大明' });
   });
-  it('標題列缺科號或課名時報錯', () => {
-    expect(() => parseRegularImport('科號\t教師\n11520EE  201001\t王')).toThrow('標題列缺少欄位：中文課名');
+  it('多間教室的時間依序相接、相同時間不重複；多位教師以頓號串接；罕用字轉回中文', () => {
+    expect(one('11520CHEM200000', '實驗', 'CHEM化   326\tM5M6\nCHEM化   324\tM7M8\n').time).toBe('M5M6M7M8');
+    expect(one('11520CHEM200000', '實驗', 'CHEM化   326\tM5M6\nCHEM化   324\tM5M6\n').time).toBe('M5M6');
+    expect(one('11520ANTH678500', '藝術', '', '張晴文\tCHANG\n許&#28702;文\t\n')).toMatchObject({ time: '', teacher: '張晴文、許瀞文' });
   });
-  it('科號格式錯、課名空白、同科號但課名或時間不同都列為錯誤', () => {
-    const plan = planRegularImport(parseRegularImport([HEAD, row('EE201001'), row('11520EE  201001', ''), row('11520CS  342301', 'A'), row('11520CS  342301', 'B')].join('\n')));
-    expect(plan).toMatchObject({ total: 4, okCount: 1, errorCount: 3 });
-    expect(plan.errors.map(e => e.status === 'error' && e.reason)).toEqual(['courseCodeFormat', 'regularNameRequired', 'regularConflict']);
-  });
-  it('校務系統匯出格式：C_KEY／課名／C_NAME_EN 標題，合授課程每位老師一行 → 合併成一門', () => {
-    const text = [
-      'C_KEY\t課名\tC_NAME_EN\t上課時間\t學分\t教師\tTEA_NAME_EN',
-      '11520BAI 500200\t統計與機器學習概論二\tIntro to Stats and ML (II)\tT2T3T4\t3\t蔡明剛\tTSAI',
-      '11520BAI 500200\t統計與機器學習概論二\tIntro to Stats and ML (II)\tT2T3T4\t3\t楊立威\tYANG',
-      '11520BAI 500200\t統計與機器學習概論二\tIntro to Stats and ML (II)\tT2T3T4\t3\t蔡明剛\tTSAI',
-      '11520ANTH678500\t藝術人類學\tArt\tR6R7R8\t3\t許&#28702;文\t',
-      '11520AES 510100\t碩士班專題研究\tMS Graduate Research\t0\t1\t指導教授\t',
-    ].join('\n');
-    const plan = planRegularImport(parseRegularImport(text));
-    expect(plan).toMatchObject({ total: 5, okCount: 3, mergedCount: 2, errorCount: 0 });
-    expect(plan.sample.map(c => [c.code, c.name, c.nameEn, c.time, c.teacher])).toEqual([
-      ['11520BAI 500200', '統計與機器學習概論二', 'Intro to Stats and ML (II)', 'T2T3T4', '蔡明剛、楊立威'],
-      ['11520ANTH678500', '藝術人類學', 'Art', 'R6R7R8', '許瀞文'],
-      ['11520AES 510100', '碩士班專題研究', 'MS Graduate Research', '', '指導教授'],
-    ]);
-  });
-  it('sheetToTsv：xlsx 讀出的儲存格（數字、null、含換行）轉成 Tab 分隔文字', async () => {
-    const { sheetToTsv } = await import('@/lib/sheet-text');
-    expect(sheetToTsv([['科號', '課名', '學分'], ['11520EE  201001', '電路\n學', 3], ['11520CS  342301', null, undefined]]))
-      .toBe('科號\t課名\t學分\n11520EE  201001\t電路 學\t3\n11520CS  342301\t\t');
-  });
-  it('可以一次匯入數千門（上限遠高於 X-Class 課程匯入的 2000 行）', () => {
-    const lines = [HEAD];
-    for (let i = 0; i < 5000; i++) lines.push(row(`11520EE  ${String(200000 + i)}`));
-    expect(planRegularImport(parseRegularImport(lines.join('\n'))).okCount).toBe(5000);
-    expect(MAX_REGULAR_IMPORT_LINES).toBeGreaterThanOrEqual(10000);
+  it('個別不合格或重複的資料略過並計數；大多不合格、空陣列、不是陣列則整份不採用', () => {
+    const ok = item('11520EE  201001');
+    const r = parseOpenCourseData(json(ok, item('11520CS  342301'), item('11520GE  110101'), ok, item('11520GE  110102', ' ')));
+    expect([r.courses.length, r.skipped]).toEqual([3, 2]);
+    expect(() => parseOpenCourseData(json(ok, item('bad'), item('bad')))).toThrow('格式不符');
+    expect(() => parseOpenCourseData('[]')).toThrow();
+    expect(() => parseOpenCourseData('{}')).toThrow('不是課程陣列');
+    expect(() => parseOpenCourseData('[{"科號":')).toThrow();
   });
 });
 
-describe('replaceRegularCourses', () => {
-  it('每次匯入整批取代舊名單', async () => {
-    await replaceRegularCourses(db, parseRegularImport([HEAD, row('11520EE  201001', '電路學'), row('11520CS  342301', '作業系統')].join('\n')));
-    expect((await listRegularCourses(db)).map(c => c.code)).toEqual(['11520CS  342301', '11520EE  201001']);
-    await replaceRegularCourses(db, parseRegularImport([HEAD, row('11520GE  110101', '科技與社會')].join('\n')));
-    expect((await listRegularCourses(db)).map(c => c.name)).toEqual(['科技與社會']);
-    const s = await regularCoursesSummary(db);
-    expect(s.count).toBe(1);
-    expect(s.importedAt).not.toBeNull();
+describe('refreshRegularCourses', () => {
+  const T = Date.parse('2027-01-01T00:00:00Z');
+  const H = 3_600_000;
+  let db: Db;
+  beforeEach(async () => {
+    db = await createDb(':memory:');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
-  it('有錯誤時整批不匯入，舊名單保留', async () => {
-    await replaceRegularCourses(db, parseRegularImport([HEAD, row('11520EE  201001')].join('\n')));
-    await expect(replaceRegularCourses(db, parseRegularImport([HEAD, row('11520CS  342301'), row('bad')].join('\n')))).rejects.toThrow('匯入內容有錯誤');
-    expect((await listRegularCourses(db)).map(c => c.code)).toEqual(['11520EE  201001']);
+  const codes = async () => (await listRegularCourses(db)).map(c => c.code);
+  const reply = (body: string, etag = '"1"') => new Response(body, { headers: { etag, 'last-modified': 'Thu, 31 Dec 2026 20:31:04 GMT' } });
+  const site = (handlers: { school: () => Response; mirror?: () => Response }) => vi.fn(async (url: unknown, _init?: RequestInit) => {
+    if (url === SOURCES.school) return handlers.school();
+    if (!handlers.mirror) throw new Error('不該用備份');
+    return handlers.mirror();
   });
-  it('空內容不能清空名單', async () => {
-    await expect(replaceRegularCourses(db, parseRegularImport(HEAD))).rejects.toThrow('沒有可匯入的課程');
+  const down = () => { throw new Error('連不上'); };
+
+  it('整批取代舊名單，並記錄校方更新時間', async () => {
+    expect(await refreshRegularCourses(db, site({ school: () => reply(json(item('11520EE  201001'), item('11520CS  342301'))) }), T)).toBe('updated');
+    expect(await codes()).toEqual(['11520CS  342301', '11520EE  201001']);
+    expect(await getSyncState(db)).toMatchObject({ source: 'school', sourceUpdatedAt: '2026-12-31T20:31:04.000Z', error: '' });
+    await refreshRegularCourses(db, site({ school: () => reply(json(item('11520GE  110101')), '"2"') }), T + H);
+    expect(await codes()).toEqual(['11520GE  110101']);
+  });
+  it('帶上次的 ETag 詢問，檔案沒變就不動名單', async () => {
+    await refreshRegularCourses(db, site({ school: () => reply(json(item('11520EE  201001'))) }), T);
+    const f = site({ school: () => new Response(null, { status: 304 }) });
+    expect(await refreshRegularCourses(db, f, T + H)).toBe('unchanged');
+    expect(f.mock.calls[0][1]?.headers).toEqual({ 'If-None-Match': '"1"' });
+    expect(await codes()).toEqual(['11520EE  201001']);
+    expect((await getSyncState(db)).checkedAt).toBe(new Date(T + H).toISOString());
+  });
+  it('校方失敗：一天內沿用舊名單、不用備份；超過一天改用備份；恢復後回到校方', async () => {
+    await refreshRegularCourses(db, site({ school: () => reply(json(item('11520EE  201001'))) }), T);
+    for (const school of [down, () => new Response('', { status: 503 }), () => reply('<html>')]) {
+      expect(await refreshRegularCourses(db, site({ school }), T + H)).toBe('failed');
+    }
+    expect(await codes()).toEqual(['11520EE  201001']);
+    expect((await getSyncState(db)).error).toContain('school');
+
+    const mirror = () => reply(json(item('11520CS  342301')), '"m"');
+    expect(await refreshRegularCourses(db, site({ school: down, mirror }), T + 25 * H)).toBe('updated');
+    expect(await codes()).toEqual(['11520CS  342301']);
+    expect((await getSyncState(db)).source).toBe('mirror');
+
+    const back = site({ school: () => reply(json(item('11520GE  110101'))) });
+    expect(await refreshRegularCourses(db, back, T + 26 * H)).toBe('updated');
+    expect(back.mock.calls[0][1]?.headers).toEqual({});
+    expect(await getSyncState(db)).toMatchObject({ source: 'school', error: '' });
   });
   it('大量資料分批寫入', async () => {
-    const lines = [HEAD];
-    for (let i = 0; i < 1234; i++) lines.push(row(`11520EE  ${String(200000 + i)}`));
-    expect(await replaceRegularCourses(db, parseRegularImport(lines.join('\n')))).toBe(1234);
-    expect((await regularCoursesSummary(db)).count).toBe(1234);
+    const many = Array.from({ length: 1234 }, (_, i) => item(`11520EE  ${200000 + i}`));
+    await refreshRegularCourses(db, site({ school: () => reply(json(...many)) }), T);
+    expect((await codes()).length).toBe(1234);
+  });
+  it('isStale：成功後 1 小時、失敗後 10 分鐘再檢查', async () => {
+    expect(isStale(await getSyncState(db), T)).toBe(true);
+    const s = { ...(await getSyncState(db)), checkedAt: new Date(T).toISOString() };
+    expect([isStale(s, T + H / 2), isStale(s, T + 2 * H)]).toEqual([false, true]);
+    expect(isStale({ ...s, error: 'x' }, T + H / 2)).toBe(true);
   });
 });

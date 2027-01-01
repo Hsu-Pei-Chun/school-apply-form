@@ -36,7 +36,7 @@ function splitCsv(line: string): string[] {
 function splitLine(line: string): string[] {
   return line.includes('\t') ? line.split('\t').map(s => s.trim()) : splitCsv(line);
 }
-function headerMap(cells: string[], required: Field[]): Partial<Record<Field, number>> | null {
+function headerMap(cells: string[]): Partial<Record<Field, number>> | null {
   if (!cells.some(c => HEADER_ALIASES.code.includes(c))) return null;
   const map: Partial<Record<Field, number>> = {};
   cells.forEach((c, i) => {
@@ -44,16 +44,14 @@ function headerMap(cells: string[], required: Field[]): Partial<Record<Field, nu
       if (map[f] === undefined && HEADER_ALIASES[f].some(a => c === a)) map[f] = i;
     }
   });
-  const missing = required.filter(f => map[f] === undefined);
+  const missing = REQUIRED.filter(f => map[f] === undefined);
   if (missing.length) throw new AppError('headerMissing', { fields: missing });
   return map;
 }
 
-export type ParseOptions = { maxLines?: number; required?: Field[] };
-
-export function parseCourseImport(text: string, { maxLines = MAX_IMPORT_LINES, required = REQUIRED }: ParseOptions = {}): ParsedRow[] {
+export function parseCourseImport(text: string): ParsedRow[] {
   const lines = text.replace(/^﻿/, '').split(/\r?\n/);
-  if (lines.length > maxLines) throw new AppError('tooManyLines', { n: maxLines });
+  if (lines.length > MAX_IMPORT_LINES) throw new AppError('tooManyLines', { n: MAX_IMPORT_LINES });
   const rows: ParsedRow[] = [];
   let map: Partial<Record<Field, number>> | null = null;
   let first = true;
@@ -62,7 +60,7 @@ export function parseCourseImport(text: string, { maxLines = MAX_IMPORT_LINES, r
     const cells = splitLine(raw);
     if (first) {
       first = false;
-      const m = headerMap(cells, required);
+      const m = headerMap(cells);
       if (m) { map = m; return; }
     }
     const get = (f: Field) => {
