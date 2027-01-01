@@ -18,6 +18,10 @@ describe('parseOpenCourseData', () => {
     expect(one('11520CHEM200000', '實驗', 'CHEM化   326\tM5M6\nCHEM化   324\tM5M6\n').time).toBe('M5M6');
     expect(one('11520ANTH678500', '藝術', '', '張晴文\tCHANG\n許&#28702;文\t\n')).toMatchObject({ time: '', teacher: '張晴文、許瀞文' });
   });
+  it('標記「停開」的課不列入名單，也不算不合格', () => {
+    const r = parseOpenCourseData(json(item('11520EE  201001'), { ...item('11520CS  342301'), 停開註記: '停開' }, { ...item('11520GE  110101'), 停開註記: '' }));
+    expect([r.courses.map(c => c.code), r.skipped]).toEqual([['11520EE  201001', '11520GE  110101'], 0]);
+  });
   it('個別不合格或重複的資料略過並計數；大多不合格、空陣列、不是陣列則整份不採用', () => {
     const ok = item('11520EE  201001');
     const r = parseOpenCourseData(json(ok, item('11520CS  342301'), item('11520GE  110101'), ok, item('11520GE  110102', ' ')));

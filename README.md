@@ -33,6 +33,7 @@ npm run dev
 
 - 有人開啟 `/apply`、`/admin/regular-courses` 或呼叫 `/api/health` 時，若距離上次檢查超過 1 小時（上次失敗則 10 分鐘），就在回應送出後於背景檢查來源檔；檔案有變才整批取代名單。`.github/workflows/keep-alive.yml` 每 6 小時呼叫一次 `/api/health`，沒人使用時也會更新。
 - 下載失敗或格式不符時沿用舊名單。超過 24 小時連不上校方，改用 [nthu-courses-excel](https://github.com/Hsu-Pei-Chun/nthu-courses-excel) 定時抓取的同一份檔案（`course-data` 分支）。
+- 來源檔標記「停開」的課不列入名單。
 - 來源檔的上課時間附在教室後面，沒有排教室的課在來源檔裡也沒有時間，名單上的時間會是空白。
 
 ## 管理員登入

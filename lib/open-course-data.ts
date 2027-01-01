@@ -40,6 +40,8 @@ const column = (value: string, i: number) => value.split('\n').map(line => (line
 
 /**
  * 解析 JSON。科號或課名不合格的課略過並計數；略過超過一半代表格式已改變，整份不採用。
+ * 標記「停開」的課不列入名單，也不算不合格。
+ * 改了這裡的規則要另加 migration 清空 regular_courses_sync.etag，否則來源檔沒變就不會重新解析（例：0007）。
  * - 教室與上課時間：每行「教室⇥時間」，只取時間；多間教室的時間依序相接（M5M6 + M7M8 → M5M6M7M8）
  * - 授課教師：每行「中文姓名⇥英文姓名」，只取中文姓名，以「、」串接
  */
@@ -47,11 +49,13 @@ export function parseOpenCourseData(text: string): { courses: OpenCourse[]; skip
   const data: unknown = JSON.parse(text);
   if (!Array.isArray(data)) throw new Error('不是課程陣列');
   const byCode = new Map<string, OpenCourse>();
+  let skipped = 0;
   for (const item of data as Record<string, unknown>[]) {
     const get = (key: string) => decodeEntities(String(item?.[key] ?? ''));
+    if (get('停開註記').includes('停開')) continue;
     const code = get('科號').trim();
     const name = get('課程中文名稱').trim();
-    if (!COURSE_CODE_RE.test(code) || !name || byCode.has(code)) continue;
+    if (!COURSE_CODE_RE.test(code) || !name || byCode.has(code)) { skipped++; continue; }
     byCode.set(code, {
       code, name,
       nameEn: get('課程英文名稱').trim(),
@@ -59,7 +63,6 @@ export function parseOpenCourseData(text: string): { courses: OpenCourse[]; skip
       teacher: [...new Set(column(get('授課教師'), 0))].join('、'),
     });
   }
-  const skipped = data.length - byCode.size;
   if (byCode.size === 0 || skipped > data.length / 2) throw new Error(`格式不符：${data.length} 筆中只有 ${byCode.size} 筆可用`);
   return { courses: [...byCode.values()], skipped };
 }
